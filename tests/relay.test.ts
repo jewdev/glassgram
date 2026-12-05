@@ -29,6 +29,7 @@ const store = source({
     __typename: 'XDTUserDict',
     pk: '9',
     username: 'Someone',
+    profile_pic_url: 'https://cdn/pic.jpg',
     friendship_status: { __ref: 'fs:9' },
     hd_profile_pic_url_info: { __ref: 'hd:9' },
   },
@@ -75,9 +76,10 @@ describe('lookups', () => {
     expect(() => structuredClone(m)).not.toThrow();
   });
 
-  it('finds a user case-insensitively, with relationship and HD picture', () => {
+  it('finds a user case-insensitively, with relationship and pictures', () => {
     expect(findUser(store, 'someone')).toEqual({
       id: '9',
+      pic: 'https://cdn/pic.jpg',
       fs: { following: true, followed_by: false },
       hd: { url: 'https://cdn/hd.jpg', width: 1080, height: 1080 },
     });

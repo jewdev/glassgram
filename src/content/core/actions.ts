@@ -1,7 +1,7 @@
 import { send, type DownloadResult } from '../../shared/messages';
 import { toast, copyText } from '../ui/toast';
 import { openZoom } from '../ui/zoom';
-import { getHdProfilePic, getReelItems } from './api';
+import { getHdProfilePic, knownUser, profilePicFromPage } from './api';
 import { dispatch, downloadPost, jobsForPost, profilePicFilename } from './download';
 import { renderFilename } from './filename';
 import { extFromUrl } from './media';
@@ -84,20 +84,24 @@ export const zoomMedia = (ctx: MediaContext) =>
     });
   });
 
-export const showStoryDetails = (ctx: MediaContext) =>
-  withTarget(ctx, async (t) => {
-    let post = t.post;
-    // Instagram's page data has no pictures of the mentioned accounts; this click may ask for them.
-    if (ctx.kind === 'story' && post.extras?.mentions.some((m) => !m.picUrl)) {
-      try {
-        const tray = await getReelItems(await ctx.reelId(), false, true);
-        post = tray.find((p) => p.id === post.id) ?? post;
-      } catch {
-        /* show it without the pictures */
-      }
-    }
-    openStoryDetails(post);
-  });
+// Instagram's story data has only the mentioned accounts' names, and its reels_media endpoint now
+// answers 500, so each picture comes from the account: page data first, then its profile page.
+const mentionPics = new Map<string, Promise<string | undefined>>();
+function mentionPic(username: string): Promise<string | undefined> {
+  const key = username.toLowerCase();
+  let pic = mentionPics.get(key);
+  if (!pic) {
+    pic = (async () => {
+      const known = await knownUser(username);
+      return known?.pic ?? (await profilePicFromPage(username));
+    })();
+    pic.catch(() => mentionPics.delete(key));
+    mentionPics.set(key, pic);
+  }
+  return pic;
+}
+
+export const showStoryDetails = (ctx: MediaContext) => withTarget(ctx, async (t) => openStoryDetails(t.post, mentionPic));
 
 /** True when the target has more than one item (carousel or story tray). `offline`: see api.ts. */
 export async function hasMultiple(ctx: MediaContext, offline = false): Promise<boolean> {

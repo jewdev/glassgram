@@ -118,6 +118,8 @@ export function findReel(src: RelaySource, reelId: string): { items: Record<stri
 
 export interface KnownUser {
   id: string;
+  /** Small profile picture, when Instagram loaded it. */
+  pic?: string;
   hd?: { url: string; width: number; height: number };
   /** Relationship with the logged-in user, when Instagram loaded it. */
   fs?: { following: boolean; followed_by: boolean };
@@ -131,6 +133,7 @@ export function findUser(src: RelaySource, username: string): KnownUser | null {
   const f = denormalize(src, r.friendship_status, 2) as { following?: boolean; followed_by?: boolean } | null;
   return {
     id: String(r.pk ?? r.id),
+    pic: typeof r.profile_pic_url === 'string' && r.profile_pic_url ? r.profile_pic_url : undefined,
     hd: hd?.url ? hd : undefined,
     fs: f && typeof f.followed_by === 'boolean' ? { following: !!f.following, followed_by: f.followed_by } : undefined,
   };

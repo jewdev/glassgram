@@ -5,7 +5,7 @@ import { bridge, bridgeSafe, onPage } from './bridge';
 import { randomPageId, restHeaders } from './headers';
 import { isChallengeUrl, isRateLimited } from './rate-limit';
 import { shortcodeToPk } from './shortcode';
-import { extractStoryExtras } from './story-extras';
+import { extractStoryExtras, profilePicFromHtml } from './story-extras';
 
 // Calls that pass `offline` only use what Instagram's page already loaded: things that run on their
 // own (hover, badges) never send a request Instagram's client wouldn't have sent. Clicks may.
@@ -132,6 +132,35 @@ export async function igGet<T>(path: string, opts: { ownRetry?: boolean } = {}):
     throw new ApiError(limited ? `Instagram blocked the request: ${msg}` : msg, res.status, limited);
   }
   return json as T;
+}
+
+// Instagram's REST lookups by username (topsearch, web_profile_info) answer 404 since late 2026.
+const PAGE_HEAD_LIMIT = 200_000;
+
+/** `username`'s small profile picture, read from the head of their profile page; the rest isn't downloaded. */
+export async function profilePicFromPage(username: string): Promise<string | undefined> {
+  await assertNotCoolingDown();
+  const res = await fetch(`/${encodeURIComponent(username)}/`, { credentials: 'include' });
+  if (res.status === 429 || (res.redirected && isChallengeUrl(res.url))) {
+    res.body?.cancel().catch(() => {});
+    startCooldown();
+    throw new ApiError(RATE_LIMIT_MSG, 429, true);
+  }
+  if (!res.ok || !res.body) return undefined;
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let html = '';
+  try {
+    while (html.length < PAGE_HEAD_LIMIT) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += value;
+      const pic = profilePicFromHtml(html);
+      if (pic) return pic;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return undefined;
 }
 
 // ---------- small in-memory caches (page lifetime) ----------
@@ -332,17 +361,14 @@ type Reel = { items?: ApiMedia[]; user?: { username?: string } };
 
 // Story trays rarely change while one is open; hovering it again shouldn't fetch it again.
 const REEL_TTL = 2 * 60 * 1000;
-const reelCache = new Map<string, { at: number; items: Promise<ResolvedPost[]>; full: boolean }>();
+const reelCache = new Map<string, { at: number; items: Promise<ResolvedPost[]> }>();
 
-/**
- * reelId = user id for a user's stories, or `highlight:<id>` for a highlight.
- * `full`: as Instagram's API returns it. Its page data leaves out the mentioned accounts' pictures.
- */
-export function getReelItems(reelId: string, offline = false, full = false): Promise<ResolvedPost[]> {
+/** reelId = user id for a user's stories, or `highlight:<id>` for a highlight. */
+export function getReelItems(reelId: string, offline = false): Promise<ResolvedPost[]> {
   const hit = reelCache.get(reelId);
-  if (hit && Date.now() - hit.at < REEL_TTL && (hit.full || !full)) return hit.items;
-  const items = full ? fetchReel(reelId) : loadReel(reelId, offline);
-  const remember = () => void reelCache.set(reelId, { at: Date.now(), items, full });
+  if (hit && Date.now() - hit.at < REEL_TTL) return hit.items;
+  const items = loadReel(reelId, offline);
+  const remember = () => void reelCache.set(reelId, { at: Date.now(), items });
   // An offline miss must not answer a click that comes while it is still pending.
   if (offline) items.then(remember, () => {});
   else {

@@ -39,7 +39,12 @@ export function extractStoryExtras(raw: unknown): StoryExtras {
     const hidden = isHiddenSticker(s);
     const prev = mentions.get(key);
     // Visible wins if the same account is mentioned twice.
-    mentions.set(key, { username: u.username, fullName: u.full_name ?? '', picUrl: u.profile_pic_url ?? '', hidden: prev ? prev.hidden && hidden : hidden });
+    mentions.set(key, {
+      username: u.username,
+      fullName: u.full_name || prev?.fullName || '',
+      picUrl: u.profile_pic_url || prev?.picUrl || '',
+      hidden: prev ? prev.hidden && hidden : hidden,
+    });
   };
   for (const s of r.story_bloks_stickers ?? []) addMention(s.bloks_sticker?.sticker_data?.ig_mention, s);
   for (const s of r.reel_mentions ?? []) addMention(s.user, s);
@@ -58,6 +63,13 @@ export function extractStoryExtras(raw: unknown): StoryExtras {
     music: music.filter((m, i) => music.findIndex((x) => x.title === m.title && x.artist === m.artist) === i),
     sharedPosts: (r.story_feed_media ?? []).filter((f) => f.media_code).map((f) => ({ code: f.media_code!, isReel: f.product_type === 'clips' })),
   };
+}
+
+/** The profile picture in a profile page's head (its og:image), or undefined when the page has none. */
+export function profilePicFromHtml(html: string): string | undefined {
+  const url = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1].replace(/&amp;/g, '&');
+  // Profile pictures live under …/t51.<n>-19/; anything else is Instagram's generic share image.
+  return url && /^https:\/\/[^/]+\/v\/t51\.[\d.]+-19\//.test(url) ? url : undefined;
 }
 
 export function extrasCount(e: StoryExtras | undefined): number {
