@@ -65,13 +65,6 @@ export function extractStoryExtras(raw: unknown): StoryExtras {
   };
 }
 
-/** The profile picture in a profile page's head (its og:image), or undefined when the page has none. */
-export function profilePicFromHtml(html: string): string | undefined {
-  const url = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1].replace(/&amp;/g, '&');
-  // Profile pictures live under …/t51.<n>-19/; anything else is Instagram's generic share image.
-  return url && /^https:\/\/[^/]+\/v\/t51\.[\d.]+-19\//.test(url) ? url : undefined;
-}
-
 export function extrasCount(e: StoryExtras | undefined): number {
   if (!e) return 0;
   return e.mentions.length + e.hashtags.length + e.locations.length + e.links.length + e.music.length + e.sharedPosts.length;

@@ -93,7 +93,8 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
   // usePolarisUnfollowMutation: Instagram's own Unfollow button. Captured when a hook already sees it,
   // so a doc_id Instagram rotated is picked up from the button instead of the built-in one.
   const UNFOLLOW_OP = 'usePolarisUnfollowMutation';
-  const TEMPLATE_NAMES = new Set(['PolarisProfilePostsQuery', 'PolarisProfilePageContentQuery', UNFOLLOW_OP]);
+  const REEL_OP = 'PolarisStoriesV3ReelPageStandaloneQuery';
+  const TEMPLATE_NAMES = new Set(['PolarisProfilePostsQuery', 'PolarisProfilePageContentQuery', UNFOLLOW_OP, REEL_OP]);
   const templates = new Map<string, { url: string; body: string; headers: Record<string, string> }>();
   // Per-session tokens and the request counter from Instagram's latest requests, so a replay doesn't
   // carry stale ones from when its template was captured.
@@ -707,19 +708,22 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
    * Unfollows `id`. `following` is what Instagram's answer says about the follow afterwards, when it
    * says anything; the content script checks the following list when it doesn't.
    */
-  async function unfollow(id: string): Promise<{ outcome: 'ok' | 'blocked' | 'failed'; following?: boolean; detail: string }> {
+  /**
+   * Sends Instagram's own GraphQL request `name`: from its captured template when a hook saw one (so a
+   * rotated doc_id is picked up), else built from the session tokens and the built-in `docId`.
+   * `vars` are merged over the template's variables. Null when the page has no session tokens.
+   */
+  async function graphql(name: string, docId: string, url: string, vars: Record<string, unknown>): Promise<Response | null> {
     const t = sessionTokens();
-    if (!t.fb_dtsg || !t.lsd) return { outcome: 'failed', detail: 'Session tokens not found on the page. Reload Instagram.' };
-    const tpl = templates.get(UNFOLLOW_OP);
-    const vars = { target_user_id: id, container_module: 'profile', nav_chain: 'PolarisProfilePostsTabRoot:profilePage:1:via_cold_start' };
-    let url = '/api/graphql';
+    if (!t.fb_dtsg || !t.lsd) return null;
+    const tpl = templates.get(name);
     let params: URLSearchParams;
     let headers: Record<string, string>;
     if (tpl) {
       url = tpl.url;
       params = new URLSearchParams(tpl.body);
       const old = apply(natives.parse, JSON, [params.get('variables') ?? '{}']) as Record<string, unknown>;
-      params.set('variables', apply(natives.stringify, JSON, [{ ...old, target_user_id: id }]));
+      params.set('variables', apply(natives.stringify, JSON, [{ ...old, ...vars }]));
       for (const [k, v] of Object.entries(tokens)) if (params.has(k)) params.set(k, v);
       if (params.has('__req')) params.set('__req', (++lastReq).toString(36));
       headers = { ...tpl.headers };
@@ -735,10 +739,10 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
         jazoest: jazoest(t.fb_dtsg),
         lsd: t.lsd,
         fb_api_caller_class: 'RelayModern',
-        fb_api_req_friendly_name: UNFOLLOW_OP,
+        fb_api_req_friendly_name: name,
         variables: apply(natives.stringify, JSON, [vars]),
         server_timestamps: 'true',
-        doc_id: UNFOLLOW_DOC_ID,
+        doc_id: docId,
       });
       if (t.rev) {
         params.set('__rev', t.rev);
@@ -747,13 +751,20 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
       headers = {
         'content-type': 'application/x-www-form-urlencoded',
         'x-csrftoken': cookie('csrftoken'),
-        'x-fb-friendly-name': UNFOLLOW_OP,
+        'x-fb-friendly-name': name,
         'x-fb-lsd': t.lsd,
         'x-ig-app-id': APP_ID,
         'x-asbd-id': asbd || ASBD_FALLBACK,
       };
     }
-    const res = await nativeFetch(url, { method: 'POST', credentials: 'include', headers, body: params.toString() });
+    return nativeFetch(url, { method: 'POST', credentials: 'include', headers, body: params.toString() });
+  }
+
+  async function unfollow(id: string): Promise<{ outcome: 'ok' | 'blocked' | 'failed'; following?: boolean; detail: string }> {
+    const vars = { target_user_id: id, container_module: 'profile', nav_chain: 'PolarisProfilePostsTabRoot:profilePage:1:via_cold_start' };
+    // A captured template keeps its own container_module and nav_chain.
+    const res = await graphql(UNFOLLOW_OP, UNFOLLOW_DOC_ID, '/api/graphql', templates.has(UNFOLLOW_OP) ? { target_user_id: id } : vars);
+    if (!res) return { outcome: 'failed', detail: 'Session tokens not found on the page. Reload Instagram.' };
     const text = await res.text().catch(() => '');
     let data: any = null;
     try {
@@ -770,6 +781,27 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
     const fs = findFriendshipStatus(data.data);
     const following = fs ? fs.following === true || fs.outgoing_request === true : undefined;
     return { outcome: 'ok', following, detail: 'answered' };
+  }
+
+  // ---------------- stories ----------------
+  // The query instagram.com's story viewer loads a tray with; REST /feed/reels_media/ answers 500 since
+  // late 2026. Reads only: the "seen" mark is a separate mutation.
+  const REEL_DOC_ID = '39989351314045574';
+
+  async function reelMedia(id: string): Promise<{ items?: unknown[]; user?: { username?: string } } | null> {
+    const res = await graphql(REEL_OP, REEL_DOC_ID, '/graphql/query', {
+      reel_ids_arr: [id],
+      // A captured template's media_id is the story Instagram opened; undefined drops it.
+      media_id: undefined,
+      __relay_internal__pv__PolarisCommunityNoteStoriesLabelEnabledrelayprovider: false,
+    });
+    if (!res) throw new Error('NO_SESSION');
+    if (res.status === 429 || checkpointed(res)) throw new Error('RATE_LIMITED');
+    const text = await res.text();
+    const json = apply(natives.parse, JSON, [text.startsWith('for (;;);') ? text.slice(9) : text]);
+    if (json.errors?.length && !json.data) throw new Error(json.errors[0].message ?? 'GraphQL error');
+    const reels: { id?: unknown }[] = json.data?.xdt_api__v1__feed__reels_media?.reels_media ?? [];
+    return (reels.find((r) => String(r.id) === id) ?? reels[0] ?? null) as { items?: unknown[] } | null;
   }
 
   const ops: Record<string, (a: any) => unknown> = {
@@ -796,6 +828,7 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
       const json = await replay('PolarisProfilePageContentQuery', (v) => ({ ...v, id }));
       return json.data?.user ?? null;
     },
+    reelMedia: ({ id }) => reelMedia(String(id)),
   };
 
   async function onRpc(m: Extract<ToPage, { t: 'rpc' }>) {

@@ -5,7 +5,8 @@ import { bridge, bridgeSafe, onPage } from './bridge';
 import { randomPageId, restHeaders } from './headers';
 import { isChallengeUrl, isRateLimited } from './rate-limit';
 import { shortcodeToPk } from './shortcode';
-import { extractStoryExtras, profilePicFromHtml } from './story-extras';
+import { extractStoryExtras } from './story-extras';
+import { profileIdFromHtml, profilePicFromHtml } from './profile-page';
 
 // Calls that pass `offline` only use what Instagram's page already loaded: things that run on their
 // own (hover, badges) never send a request Instagram's client wouldn't have sent. Clicks may.
@@ -134,11 +135,11 @@ export async function igGet<T>(path: string, opts: { ownRetry?: boolean } = {}):
   return json as T;
 }
 
-// Instagram's REST lookups by username (topsearch, web_profile_info) answer 404 since late 2026.
-const PAGE_HEAD_LIMIT = 200_000;
-
-/** `username`'s small profile picture, read from the head of their profile page; the rest isn't downloaded. */
-export async function profilePicFromPage(username: string): Promise<string | undefined> {
+/**
+ * Reads `username`'s profile page until `find` matches, then stops the download; the page is ~770 KB.
+ * Instagram's REST lookups by username (topsearch, web_profile_info) answer 404 since late 2026.
+ */
+async function fromProfilePage<T>(username: string, find: (html: string) => T | undefined, limit: number): Promise<T | undefined> {
   await assertNotCoolingDown();
   const res = await fetch(`/${encodeURIComponent(username)}/`, { credentials: 'include' });
   if (res.status === 429 || (res.redirected && isChallengeUrl(res.url))) {
@@ -150,18 +151,21 @@ export async function profilePicFromPage(username: string): Promise<string | und
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let html = '';
   try {
-    while (html.length < PAGE_HEAD_LIMIT) {
+    while (html.length < limit) {
       const { done, value } = await reader.read();
       if (done) break;
       html += value;
-      const pic = profilePicFromHtml(html);
-      if (pic) return pic;
+      const hit = find(html);
+      if (hit !== undefined) return hit;
     }
   } finally {
     reader.cancel().catch(() => {});
   }
   return undefined;
 }
+
+/** `username`'s small profile picture, from the head of their profile page. */
+export const profilePicFromPage = (username: string) => fromProfilePage(username, profilePicFromHtml, 200_000);
 
 // ---------- small in-memory caches (page lifetime) ----------
 const postCache = new Map<string, Promise<ResolvedPost>>();
@@ -268,18 +272,9 @@ export async function getUserId(username: string, offline = false): Promise<stri
   return cached(userIdCache, key, async () => {
     const known = await knownUser(username);
     if (known?.id) return known.id;
-    try {
-      const data = await igGet<{ users?: { user: { pk?: string | number; pk_id?: string; username: string } }[] }>(
-        `/web/search/topsearch/?query=${encodeURIComponent(username)}`,
-      );
-      const hit = data.users?.find((u) => u.user.username.toLowerCase() === username.toLowerCase());
-      if (hit) return String(hit.user.pk ?? hit.user.pk_id);
-    } catch {
-      /* try the next source */
-    }
-    const data = await igGet<{ data: { user: { id: string } } }>(`/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`);
-    if (!data.data?.user?.id) throw new ApiError('User not found', 404);
-    return data.data.user.id;
+    const id = await fromProfilePage(username, profileIdFromHtml, 600_000);
+    if (!id) throw new ApiError('User not found', 404);
+    return id;
   });
 }
 
@@ -387,6 +382,18 @@ async function loadReel(reelId: string, offline: boolean): Promise<ResolvedPost[
 }
 
 async function fetchReel(reelId: string): Promise<ResolvedPost[]> {
+  await assertNotCoolingDown();
+  // Instagram's own story query first: REST reels_media answers 500 since late 2026.
+  try {
+    const reel = await bridge<Reel | null>('reelMedia', { id: reelId }, 30000);
+    if (reel?.items?.length) return reelPosts(reel);
+  } catch (e) {
+    if ((e as Error).message === 'RATE_LIMITED') {
+      startCooldown();
+      throw new ApiError(RATE_LIMIT_MSG, 429, true);
+    }
+    /* try REST */
+  }
   const data = await igGet<ReelsMediaResponse>(`/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(reelId)}`);
   return reelPosts(data.reels?.[reelId] ?? data.reels_media?.find((r) => r.id === reelId) ?? data.reels_media?.[0]);
 }

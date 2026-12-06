@@ -102,6 +102,18 @@ describe('profile step', () => {
     expect(byId(r, 'profile').status).toBe('warn');
     expect(byId(r, 'profile').affects).toContain('Follow status badge');
   });
+
+  it("reads the account's id and picture from the profile page, as Glassgram's lookups do", async () => {
+    document.head.innerHTML = '<meta property="og:image" content="https://scontent.cdninstagram.com/v/t51.2885-19/1_n.jpg?a=1&amp;b=2">';
+    const data = '<script type="application/json">{"page_logging":{"name":"profilePage","params":{"page_id":"profilePage_42","profile_id":"42"}}}</script>';
+    const ok = await step('profile', '/alice/', `<main><header><img src="p.jpg"><h2>alice</h2></header></main>${data}`);
+    expect(byId(ok, 'profile-page').status).toBe('ok');
+
+    document.head.innerHTML = '';
+    const bad = await step('profile', '/alice/', `<main><header><img src="p.jpg"><h2>alice</h2></header></main>`);
+    expect(byId(bad, 'profile-page').status).toBe('fail');
+    expect(byId(bad, 'profile-page').detail).toContain('id and picture');
+  });
 });
 
 describe('Reels, Explore and Messages steps', () => {

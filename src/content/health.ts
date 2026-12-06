@@ -6,6 +6,7 @@ import { cooldownLeft, myUserId } from './core/api';
 import { bridge, bridgeSafe } from './core/bridge';
 import { normalizeMedia, type ApiMedia } from './core/media';
 import { postAuthor } from './core/mute';
+import { profileIdFromHtml, profilePicFromHtml } from './core/profile-page';
 import { currentRoute, type Route } from './core/router';
 import { SEL, shortcodeInRoot, SUGGESTED_WORDS } from './core/selectors';
 import { getSettings } from './core/state';
@@ -162,6 +163,23 @@ function profileLayout(route: Route): HealthCheck {
     : check('profile', label, 'warn', "Found the profile header, but not the username in it.", ['Follow status badge']);
 }
 
+/**
+ * Glassgram looks accounts up by reading their profile page (Instagram's REST lookups answer 404).
+ * The check opens this one in a tab of its own, so its HTML is the page as Instagram served it.
+ */
+function profilePage(): HealthCheck {
+  const label = 'Profile lookup';
+  const html = document.documentElement.outerHTML;
+  const missing = [!profileIdFromHtml(html) && 'id', !profilePicFromHtml(html) && 'picture'].filter(Boolean);
+  return missing.length
+    ? check('profile-page', label, 'fail', `Couldn't read the account's ${missing.join(' and ')} from its profile page, where Glassgram looks accounts up.`, [
+        'Follow status badge',
+        'Story mention pictures',
+        'Downloads of stories and profile posts',
+      ])
+    : check('profile-page', label, 'ok', "Read the account's id and picture from its profile page.");
+}
+
 function bulkFormat(page: PageHealth | null): HealthCheck {
   const label = 'Bulk download';
   if (!getSettings()['bulk.enabled']) return check('bulk', label, 'skip', 'Bulk download is off.');
@@ -241,7 +259,7 @@ export async function runHealthCheck(step: HealthStep): Promise<HealthReport> {
       checks.push(feedLayout(route), await postData(route, relay), comments());
       break;
     case 'profile':
-      checks.push(profileLayout(route), bulkFormat(page));
+      checks.push(profileLayout(route), profilePage(), bulkFormat(page));
       break;
     case 'reels':
       checks.push(reels());

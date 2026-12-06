@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractStoryExtras, extrasCount, isHiddenSticker, profilePicFromHtml } from '../src/content/core/story-extras';
+import { extractStoryExtras, extrasCount, isHiddenSticker } from '../src/content/core/story-extras';
 
 const mention = (username: string, geo: Record<string, number> = {}) => ({
   x: 0.5,
@@ -49,17 +49,5 @@ describe('story extras', () => {
   it('handles empty input', () => {
     expect(extrasCount(extractStoryExtras(undefined))).toBe(0);
     expect(isHiddenSticker({ is_hidden: 0 })).toBe(false);
-  });
-});
-
-describe('profilePicFromHtml', () => {
-  it('reads the profile picture from og:image and decodes it', () => {
-    const html = '<meta property="og:type" content="profile" /><meta property="og:image" content="https://scontent.cdninstagram.com/v/t51.2885-19/1_n.jpg?a=1&amp;b=2" />';
-    expect(profilePicFromHtml(html)).toBe('https://scontent.cdninstagram.com/v/t51.2885-19/1_n.jpg?a=1&b=2');
-  });
-
-  it('ignores a generic share image and a page cut before the tag ends', () => {
-    expect(profilePicFromHtml('<meta property="og:image" content="https://static.cdninstagram.com/rsrc.php/logo.png" />')).toBeUndefined();
-    expect(profilePicFromHtml('<meta property="og:image" content="https://x/v/t51.2885-19/1_n.jp')).toBeUndefined();
   });
 });
