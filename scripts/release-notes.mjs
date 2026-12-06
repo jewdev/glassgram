@@ -1,7 +1,9 @@
 // Builds release notes from Conventional Commit subjects since the previous tag.
 // Usage: node scripts/release-notes.mjs v1.2.0 > notes.md
 // The extension shows these notes in its "Update available" and "What's new" cards.
+// A hand-written release-notes/<tag>.md, when there is one, replaces the generated list.
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 
 const tag = process.argv[2];
 if (!tag) {
@@ -16,6 +18,15 @@ try {
   prev = git('describe', '--tags', '--abbrev=0', `${tag}^`);
 } catch {
   // first release: take every commit
+}
+
+const repo = process.env.GITHUB_REPOSITORY ?? 'jewdev/glassgram';
+const fullChangelog = `**Full Changelog**: https://github.com/${repo}/${prev ? `compare/${prev}...${tag}` : `commits/${tag}`}`;
+
+const written = new URL(`../release-notes/${tag}.md`, import.meta.url);
+if (existsSync(written)) {
+  process.stdout.write(`${readFileSync(written, 'utf8').trim()}\n\n${fullChangelog}\n`);
+  process.exit(0);
 }
 
 const SEP = '\u001f';
@@ -50,6 +61,5 @@ for (const g of GROUPS) {
 }
 if (!out.length) out.push('Maintenance release: internal changes only.', '');
 
-const repo = process.env.GITHUB_REPOSITORY ?? 'jewdev/glassgram';
-out.push(`**Full Changelog**: https://github.com/${repo}/${prev ? `compare/${prev}...${tag}` : `commits/${tag}`}`);
+out.push(fullChangelog);
 process.stdout.write(`${out.join('\n')}\n`);
