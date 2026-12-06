@@ -70,6 +70,7 @@ export const DEFAULTS = {
   'shortcuts.downloadAll': 'shift+d',
   'shortcuts.zoom': 'z',
   'shortcuts.copyUrl': 'shift+c',
+  'shortcuts.pip': 'p',
 
   // Info extras
   'info.timestamps': true,
@@ -372,6 +373,7 @@ export const SECTIONS: Section[] = [
       { type: 'shortcut', key: 'shortcuts.downloadAll', label: 'Download all', dependsOn: 'shortcuts.enabled' },
       { type: 'shortcut', key: 'shortcuts.zoom', label: 'Zoom photo or profile picture', dependsOn: 'shortcuts.enabled' },
       { type: 'shortcut', key: 'shortcuts.copyUrl', label: 'Copy media URL', dependsOn: 'shortcuts.enabled' },
+      { type: 'shortcut', key: 'shortcuts.pip', label: 'Picture in picture', desc: 'For the video under the mouse. Needs Video controls; not in Firefox.', dependsOn: 'shortcuts.enabled' },
     ],
   },
 

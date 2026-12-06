@@ -5,6 +5,8 @@ import { isOwnUi } from '../core/selectors';
 import { getSettings } from '../core/state';
 import { h, icon, ICONS, uiLayer } from '../ui/dom';
 import { toast } from '../ui/toast';
+import { comboFromEvent } from '../../shared/keys';
+import { isTyping } from './shortcuts';
 import type { Feature } from './types';
 
 const VOLUME_KEY = 'video.volume';
@@ -368,6 +370,18 @@ export const videoControls: Feature = {
       }
     });
 
+    // The picture-in-picture shortcut lives here: only this bar knows the video under the mouse.
+    const onPipKey = (e: KeyboardEvent) => {
+      const s = getSettings();
+      if (e.repeat || !s['shortcuts.enabled'] || !s['shortcuts.pip'] || comboFromEvent(e) !== s['shortcuts.pip'].toLowerCase() || isTyping(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!pipSupported) toast("This browser doesn't support picture in picture.", 'error');
+      else if (!video?.isConnected) toast('Hover a video first', 'error');
+      else pipBtn.click();
+    };
+    document.addEventListener('keydown', onPipKey, true);
+
     const onFullscreen = () => {
       if (!document.fullscreenElement) restoreFullscreen();
     };
@@ -400,6 +414,7 @@ export const videoControls: Feature = {
       document.removeEventListener('fullscreenchange', onFullscreen);
       document.removeEventListener('pointerdown', onInput, true);
       document.removeEventListener('keydown', onInput, true);
+      document.removeEventListener('keydown', onPipKey, true);
       document.removeEventListener('ended', onEnded, true);
       document.removeEventListener('timeupdate', onTime, true);
       bar.remove();

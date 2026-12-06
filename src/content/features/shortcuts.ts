@@ -8,7 +8,7 @@ import { toast } from '../ui/toast';
 import { comboFromEvent } from '../../shared/keys';
 import type { Feature } from './types';
 
-function isTyping(e: KeyboardEvent): boolean {
+export function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
   // Keys typed into our own panels (search, inputs) reach the document retargeted to their host.
   return !!t && (isOwnUi(t) || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !!t.closest('[contenteditable="true"], [role="textbox"]'));

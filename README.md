@@ -154,6 +154,7 @@ Act on the hovered media, or the most visible post. Rebindable in settings.
 | `Shift` + `D` | Download all (carousel or story tray) |
 | `Z` | Open photo or profile picture full size |
 | `Shift` + `C` | Copy media URL |
+| `P` | Picture in picture for the video under the mouse |
 
 In the image viewer: wheel to zoom, drag to pan, `0` to reset, `Esc` to close.
 
