@@ -135,10 +135,23 @@ describe('download URLs', () => {
 
   it('downloads from Instagram media hosts and the unsent-messages export', async () => {
     await startWorker(fakeChrome());
-    const urls = ['https://scontent-ams2-1.cdninstagram.com/a.jpg', 'https://video.xx.fbcdn.net/b.mp4', 'https://lookaside.fbsbx.com/c.gif', 'data:application/json;charset=utf-8,%7B%7D'];
-    expect(await chrome.runtime.deliver({ type: 'download', jobs: urls.map(at) })).toEqual({ ok: true, count: 4 });
+    const urls = ['https://scontent-ams2-1.cdninstagram.com/a.jpg', 'https://video.xx.fbcdn.net/b.mp4', 'https://lookaside.fbsbx.com/c.gif'];
+    const jobs = [...urls.map(at), { url: 'data:application/json;charset=utf-8,%7B%7D', filename: 'Glassgram/unsent.json' }];
+    expect(await chrome.runtime.deliver({ type: 'download', jobs })).toEqual({ ok: true, count: 4 });
     await flush();
     expect(chrome.downloads.download).toHaveBeenCalledTimes(3); // the fourth waits for a free slot
+  });
+
+  it('saves the chat export page, but only as .html and only without a script', async () => {
+    await startWorker(fakeChrome());
+    const page = `data:text/html;charset=utf-8,${encodeURIComponent('<!DOCTYPE html><p>hi &#60;script&#62;</p>')}`;
+    expect(await chrome.runtime.deliver({ type: 'download', jobs: [{ url: page, filename: 'Glassgram/DMs/chat.html' }] })).toEqual({ ok: true, count: 1 });
+    const refused = [
+      { url: page, filename: 'Glassgram/x.jpg' },
+      { url: `data:text/html,${encodeURIComponent('<p>x</p><SCRIPT>alert(1)</SCRIPT>')}`, filename: 'Glassgram/x.html' },
+      { url: 'data:application/json,{}', filename: 'Glassgram/x.html' },
+    ];
+    for (const bad of refused) expect(await chrome.runtime.deliver({ type: 'download', jobs: [bad] })).toEqual({ ok: false, error: 'Glassgram only downloads from Instagram.' });
   });
 
   it('refuses anything else, without downloading any of the batch', async () => {

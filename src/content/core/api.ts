@@ -378,6 +378,12 @@ export function getHighlights(userId: string) {
   return bridgeSafe<{ highlights: { id: string; title: string }[]; more: boolean } | null>('getHighlights', { id: userId }, null);
 }
 
+/** The posts or reels Instagram already loaded into a profile's grid, and the cursor after them. No request. */
+export async function getLoadedGrid(username: string, kind: 'posts' | 'reels'): Promise<{ posts: ResolvedPost[]; next?: string }> {
+  const grid = await bridgeSafe<{ items: ApiMedia[]; next: string | null } | null>('getProfileGrid', { username, kind }, null);
+  return { posts: (grid?.items ?? []).map(normalizeMedia), next: grid?.next ?? undefined };
+}
+
 async function loadReel(reelId: string, offline: boolean): Promise<ResolvedPost[]> {
   // The tray Instagram loaded to show it; the request only when it isn't there.
   const known = await bridgeSafe<Reel | null>('getReel', { id: reelId }, null);
@@ -415,6 +421,23 @@ function reelPosts(reel: Reel | undefined): ResolvedPost[] {
 }
 
 // ---------- paginated feeds ----------
+/** One page of a profile's reels (12), with their play counts, using Instagram's Reels tab query. */
+export async function getUserReelsPage(username: string, cursor?: string): Promise<{ posts: ResolvedPost[]; next?: string }> {
+  const id = await getUserId(username);
+  await assertNotCoolingDown();
+  try {
+    const page = await bridge<{ items: ApiMedia[]; next: string | null }>('profileReels', { id, after: cursor ?? null }, 30000);
+    return { posts: page.items.map(normalizeMedia), next: page.next ?? undefined };
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (msg === 'RATE_LIMITED') {
+      startCooldown();
+      throw new ApiError(RATE_LIMIT_MSG, 429, true);
+    }
+    throw new ApiError(msg, 0);
+  }
+}
+
 /** One page of a profile's posts, using Instagram's own profile-grid query. */
 export async function getUserFeedPage(username: string, cursor?: string) {
   await assertNotCoolingDown();

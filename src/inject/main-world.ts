@@ -14,7 +14,7 @@
 import { filterLightspeedRequest, filterMqttFrame, mqttPubAck } from '../shared/lightspeed';
 import { cleanInstagramUrl, isSingleInstagramUrl, unwrapLinkShim } from '../shared/links';
 import { hooksFor, NO_PAGE_SETTINGS, offerPort, type Found, type FromPage, type Hook, type PageSettings, type ToPage } from '../shared/page-channel';
-import { findHighlights, findMedia, findReel, findUser, type RelaySource } from '../shared/relay';
+import { findHighlights, findMedia, findProfileGrid, findReel, findThread, findUser, type RelaySource } from '../shared/relay';
 import { collectDmEvents, decodeGatewayFrame, type DmEvent } from '../shared/slide';
 import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeFetch, replace } from './stealth';
 
@@ -94,7 +94,7 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
   // so a doc_id Instagram rotated is picked up from the button instead of the built-in one.
   const UNFOLLOW_OP = 'usePolarisUnfollowMutation';
   const REEL_OP = 'PolarisStoriesV3ReelPageStandaloneQuery';
-  const TEMPLATE_NAMES = new Set(['PolarisProfilePostsQuery', 'PolarisProfilePageContentQuery', UNFOLLOW_OP, REEL_OP]);
+  const TEMPLATE_NAMES = new Set(['PolarisProfilePostsQuery', 'PolarisProfilePageContentQuery', UNFOLLOW_OP, REEL_OP, 'PolarisProfileReelsTabContentQuery_connection']);
   const templates = new Map<string, { url: string; body: string; headers: Record<string, string> }>();
   // Per-session tokens and the request counter from Instagram's latest requests, so a replay doesn't
   // carry stale ones from when its template was captured.
@@ -804,12 +804,48 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
     return (reels.find((r) => String(r.id) === id) ?? reels[0] ?? null) as { items?: unknown[] } | null;
   }
 
+  // ---------------- profile reels ----------------
+  // The query instagram.com's Reels tab pages with; unlike the posts grid, it carries play counts.
+  const REELS_OP = 'PolarisProfileReelsTabContentQuery_connection';
+  const REELS_DOC_ID = '41670553525877470';
+
+  async function profileReels(id: string, after: string | null): Promise<{ items: unknown[]; next: string | null }> {
+    const res = await graphql(REELS_OP, REELS_DOC_ID, '/graphql/query', {
+      after: after ?? undefined,
+      data: { include_feed_video: true, page_size: 12, target_user_id: id },
+      first: 12,
+      showProductTagBadge: false,
+      id,
+      __relay_internal__pv__PolarisProductTagIndicatorEnabledrelayprovider: false,
+      __relay_internal__pv__PolarisShortDramaEnabledrelayprovider: true,
+    });
+    if (!res) throw new Error('NO_SESSION');
+    if (res.status === 429 || checkpointed(res)) throw new Error('RATE_LIMITED');
+    const text = await res.text();
+    const json = apply(natives.parse, JSON, [text.startsWith('for (;;);') ? text.slice(9) : text]);
+    if (json.errors?.length && !json.data) throw new Error(json.errors[0].message ?? 'GraphQL error');
+    const conn = json.data?.fetch__XDTUserDict?.clips_connection;
+    return {
+      items: (conn?.edges ?? []).map((e: { node?: { media?: unknown } }) => e.node?.media).filter(Boolean),
+      next: conn?.page_info?.has_next_page ? conn.page_info.end_cursor : null,
+    };
+  }
+
   const ops: Record<string, (a: any) => unknown> = {
     unfollow: ({ id }) => unfollow(String(id)),
     getMedia: ({ code }) => fromStore((src) => findMedia(src, String(code))),
     getUser: ({ username }) => fromStore((src) => findUser(src, String(username))),
     getReel: ({ id }) => fromStore((src) => findReel(src, String(id))),
     getHighlights: ({ id }) => fromStore((src) => findHighlights(src, String(id))),
+    getProfileGrid: ({ username, kind }) => fromStore((src) => findProfileGrid(src, String(username), kind === 'reels' ? 'reels' : 'posts')),
+    /** The open chat's loaded messages, oldest first, for the chat export. */
+    getThread: ({ key }) =>
+      fromStore((src) => {
+        const t = findThread(src, String(key));
+        if (!t) return null;
+        const messages = collectDmEvents(t.messages).flatMap((e) => (e.type === 'message' ? [e.message] : []));
+        return { title: t.title, messages: messages.sort((a, b) => a.ts - b.ts) };
+      }),
     /** For the health check: is the Relay store reachable, and which query formats were captured. */
     health: () => ({ relay: !!getRelaySource(), templates: [...templates.keys()] }),
     profilePosts: async ({ username, after }) => {
@@ -830,6 +866,7 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
       return json.data?.user ?? null;
     },
     reelMedia: ({ id }) => reelMedia(String(id)),
+    profileReels: ({ id, after }) => profileReels(String(id), after ? String(after) : null),
   };
 
   async function onRpc(m: Extract<ToPage, { t: 'rpc' }>) {

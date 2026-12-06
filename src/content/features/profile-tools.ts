@@ -3,15 +3,17 @@ import { currentRoute, onRouteChange, type Route } from '../core/router';
 import { getSettings } from '../core/state';
 import { h, icon, ICONS, uiLayer } from '../ui/dom';
 import { openBulkDownload, openSavedDownload, openStoriesDownload } from './bulk-download';
+import { chatKey, openChatExport } from './dm-export';
+import { openTopPosts } from './top-posts';
 import { openUnfollowers } from './unfollowers';
 import type { Feature } from './types';
 
 let refresh: (() => void) | undefined;
 
-/** Floating action button on profile pages: bulk download (posts, stories), saved posts download, unfollowers checker. */
+/** Floating action button on profile pages (bulk download of posts and stories, saved posts, unfollowers) and in chats (export). */
 export const profileTools: Feature = {
   id: 'profile-tools',
-  isEnabled: (s) => s['bulk.enabled'] || s['saved.enabled'] || s['account.unfollowers'],
+  isEnabled: (s) => s['bulk.enabled'] || s['saved.enabled'] || s['account.unfollowers'] || s['dm.export'] || s['profile.topPosts'],
   start() {
     const menu = h('div', { class: 'ige-fab__menu', role: 'menu' });
     const fab = h('button', { class: 'ige-fab__btn', type: 'button', title: 'Glassgram tools', 'aria-haspopup': 'menu', html: icon(ICONS.spark, 20) });
@@ -34,8 +36,13 @@ export const profileTools: Feature = {
       const my = ++token;
       toggle(false);
       root.classList.remove('is-visible');
-      if (r.kind !== 'profile' || !r.username) return;
       const s = getSettings();
+      if (r.kind === 'direct' && chatKey() && s['dm.export']) {
+        menu.replaceChildren(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openChatExport()), html: `${icon(ICONS.download, 16)}<span>Export this chat</span>` }));
+        root.classList.add('is-visible');
+        return;
+      }
+      if (r.kind !== 'profile' || !r.username) return;
       const username = r.username;
       const items: HTMLElement[] = [];
       if (r.saved) {
@@ -46,6 +53,9 @@ export const profileTools: Feature = {
       } else if (s['bulk.enabled']) {
         items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openBulkDownload(username)), html: `${icon(ICONS.grid, 16)}<span>Download all posts</span>` }));
         items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openStoriesDownload(username)), html: `${icon(ICONS.downloadAll, 16)}<span>Download stories &amp; highlights</span>` }));
+      }
+      if (!r.saved && s['profile.topPosts']) {
+        items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openTopPosts(username)), html: `${icon(ICONS.grid, 16)}<span>Top posts</span>` }));
       }
       if (s['account.unfollowers']) {
         // Only from Instagram's page data: no lookup request just to decide whether to show a menu item.

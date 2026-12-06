@@ -108,10 +108,12 @@ closes.
 - **Video or sound**: on any reel, video or story, the download button lets you save just the sound as MP3. Converted on your computer.
 - **Filename templates** with folders, e.g. `Glassgram/{user}/{user}_{date}_{shortcode}_{index}`.
 - **ZIP or separate files** for carousels and story trays.
-- **Bulk profile download** of the latest N posts, or just a list of them as CSV. Off by default.
+- **Bulk profile download** of the latest N posts, or only the most liked or commented of them, or just a list as CSV with likes and comments. Off by default.
+- **Top posts** of a profile: the posts or reels the profile already loaded, sorted by likes, comments or views (reels), in a grid of its own. Scroll the profile or press **Load more** for older ones. Off by default.
 - **Stories and highlights download** from a profile's tools button: its current stories and the highlights on its page, without marking them as seen. Comes with bulk download.
 - **Saved posts download** of everything you saved or one collection, or just a list as CSV. Off by default.
 - **Right-click download** and **voice message download** in chats.
+- **Chat export**: in an open chat, the tools button saves the loaded messages as a web page, optionally with their photos and videos.
 - **Keep unsent messages**: when someone unsends a message, it stays visible with an unsent mark, and the list can be saved to a file. Off by default.
 
 ### 👤 Profiles and stories

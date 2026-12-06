@@ -20,6 +20,17 @@ export interface ApiMedia {
   image_versions2?: { candidates?: Candidate[] };
   video_versions?: Candidate[];
   carousel_media?: ApiMedia[];
+  like_count?: number | null;
+  comment_count?: number | null;
+  /** Reels, from the profile's Reels tab query. */
+  play_count?: number | null;
+}
+
+/** Smallest picture at least `min` px wide: a grid tile, not the full-size photo. */
+function thumbnail(m: ApiMedia, min = 320): string | undefined {
+  const c = (m.image_versions2?.candidates ?? m.carousel_media?.[0]?.image_versions2?.candidates ?? []).filter((x) => x.url);
+  const big = c.filter((x) => (x.width ?? 0) >= min).sort((a, b) => (a.width ?? 0) - (b.width ?? 0))[0];
+  return (big ?? pickBest(c))?.url;
 }
 
 export function pickBest<T extends Candidate>(candidates: T[] | undefined): T | undefined {
@@ -57,6 +68,10 @@ export function normalizeMedia(m: ApiMedia): ResolvedPost {
     takenAt: m.taken_at ?? 0,
     caption: m.caption?.text ?? '',
     items: children.map(single).filter((x): x is MediaItem => !!x),
+    likes: typeof m.like_count === 'number' ? m.like_count : undefined,
+    comments: typeof m.comment_count === 'number' ? m.comment_count : undefined,
+    views: typeof m.play_count === 'number' ? m.play_count : undefined,
+    thumb: thumbnail(m),
   };
 }
 

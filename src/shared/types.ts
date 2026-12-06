@@ -30,6 +30,13 @@ export interface ResolvedPost {
   takenAt: number; // unix seconds
   caption: string;
   items: MediaItem[];
+  /** When Instagram sent them (profile and feed posts; not stories). */
+  likes?: number;
+  comments?: number;
+  /** Reels from a profile's Reels tab. */
+  views?: number;
+  /** A small picture for a grid tile. */
+  thumb?: string;
   /** Stories only. */
   extras?: StoryExtras;
 }

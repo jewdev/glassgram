@@ -242,12 +242,24 @@ async function mp3AndDownload(job: DownloadJob, tabId?: number): Promise<Downloa
 
 // ---------------- messages ----------------
 // Job URLs come from content scripts, and some from attributes any script on the page can set
-// (data-ige-voice-url). Only Instagram's media hosts get fetched or downloaded, plus the JSON the
-// unsent-messages export builds itself.
+// (data-ige-voice-url). Only Instagram's media hosts get fetched or downloaded, plus the files
+// Glassgram builds itself: the unsent-messages JSON and the chat export page. Those must be saved
+// under their own extension, and the page may hold no script, so a page-set URL can't plant one.
 const MEDIA_HOSTS = ['cdninstagram.com', 'fbcdn.net', 'fbsbx.com'];
 
-function allowedUrl(url: string, allowJson: boolean): boolean {
-  if (allowJson && url.startsWith('data:application/json')) return true;
+function allowedFile(job: DownloadJob): boolean {
+  if (job.url.startsWith('data:application/json')) return job.filename.endsWith('.json');
+  if (!job.url.startsWith('data:text/html') || !job.filename.endsWith('.html')) return false;
+  try {
+    return !/<script/i.test(decodeURIComponent(job.url));
+  } catch {
+    return false;
+  }
+}
+
+function allowedUrl(job: DownloadJob, allowFiles: boolean): boolean {
+  const url = job.url;
+  if (url.startsWith('data:')) return allowFiles && allowedFile(job);
   try {
     const u = new URL(url);
     return u.protocol === 'https:' && MEDIA_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
@@ -256,8 +268,8 @@ function allowedUrl(url: string, allowJson: boolean): boolean {
   }
 }
 
-function blockedJob(jobs: DownloadJob[], allowJson: boolean): DownloadJob | undefined {
-  return jobs.find((j) => !allowedUrl(j.url, allowJson));
+function blockedJob(jobs: DownloadJob[], allowFiles: boolean): DownloadJob | undefined {
+  return jobs.find((j) => !allowedUrl(j, allowFiles));
 }
 
 const BLOCKED: DownloadResult = { ok: false, error: 'Glassgram only downloads from Instagram.' };

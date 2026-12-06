@@ -2,7 +2,7 @@ import { send, type DownloadResult } from '../../shared/messages';
 import type { DownloadJob, ResolvedPost } from '../../shared/types';
 import { ApiError, getHighlights, getProfileSummary, getReelItems, getSavedPage, getUserFeedPage, getUserId, jitter } from '../core/api';
 import { jobsForPost, zipNameFor } from '../core/download';
-import { postsCsv, saveCsv } from '../core/post-csv';
+import { postsCsv, rankPosts, saveCsv, type PostRank } from '../core/post-csv';
 import { getSettings } from '../core/state';
 import { h } from '../ui/dom';
 import { openModal } from '../ui/modal';
@@ -21,6 +21,8 @@ interface Source {
   countLabel?: string;
   /** What is being collected, for the progress line: "posts", "stories". */
   noun: string;
+  /** Offer ranking by likes or comments (the posts carry their counts). */
+  rankable?: boolean;
   /** "123 posts" line, loaded when the dialog opens. */
   summary: () => Promise<{ total?: number; text: string }>;
   page: (cursor?: string) => Promise<Page>;
@@ -39,6 +41,7 @@ export function openBulkDownload(username: string) {
     fileName: `${username}_posts`,
     countLabel: 'Latest posts to download',
     noun: 'posts',
+    rankable: true,
     summary: async () => {
       // Post count is nice-to-have; pagination only needs the username.
       let profile: { mediaCount?: number; isPrivate?: boolean } = {};
@@ -129,6 +132,18 @@ async function openBulk(src: Source) {
     h('option', { value: 'folder', selected: s['download.mode'] === 'folder' }, 'Separate files'),
     h('option', { value: 'csv' }, 'List only (CSV, no media)'),
   );
+  const rank = h(
+    'select',
+    { class: 'ige-input', 'aria-label': 'Order' },
+    h('option', { value: 'newest' }, 'Newest first'),
+    h('option', { value: 'likes' }, 'Most liked'),
+    h('option', { value: 'comments' }, 'Most commented'),
+  );
+  const top = h('input', { class: 'ige-input', type: 'number', min: '1', value: '12', 'aria-label': 'Keep the top' });
+  const topField = h('label', { class: 'ige-field' }, h('span', {}, 'Keep the top'), top);
+  const syncRank = () => (topField.style.display = rank.value === 'newest' ? 'none' : '');
+  rank.addEventListener('change', syncRank);
+  syncRank();
   const filters = [photos.el, videos.el, carousel.el];
   // A list has no files to filter.
   const syncMode = () => filters.forEach((el) => (el.style.display = mode.value === 'csv' ? 'none' : ''));
@@ -141,6 +156,8 @@ async function openBulk(src: Source) {
     h('div', { class: 'ige-form' },
       ...filters,
       src.countLabel ? h('label', { class: 'ige-field' }, h('span', {}, src.countLabel), limit) : null,
+      src.rankable ? h('label', { class: 'ige-field' }, h('span', {}, 'Order'), rank) : null,
+      src.rankable ? topField : null,
       h('label', { class: 'ige-field' }, h('span', {}, 'Save as'), mode),
     ),
     h('p', { class: 'ige-warn' }, `Requests are spaced ${delay.min}–${delay.max}s apart to avoid rate limits. Long lists take a while.`),
@@ -179,7 +196,8 @@ async function openBulk(src: Source) {
         if (next && posts.length < max) await jitter(delay.min, delay.max);
       } while (next && posts.length < max);
       if (cancelled) return;
-      const picked = posts.slice(0, max);
+      // Ranking picks the best of the latest `max`: Instagram only pages from the newest.
+      const picked = rankPosts(posts.slice(0, max), src.rankable ? (rank.value as PostRank) : 'newest', Number(top.value) || 12);
 
       if (mode.value === 'csv') {
         saveCsv(`${src.fileName}_${new Date().toISOString().slice(0, 10)}.csv`, postsCsv(picked));

@@ -29,6 +29,7 @@ Every Glassgram setting and its default. Open the settings page from the extensi
 | Don't auto-advance stories | Off | Each story stops at its end |
 | Bulk download profile posts | Off | The floating button on profiles. **List only (CSV)** saves links, authors, dates and captions without media |
 | Bulk delay between requests | 1.5 to 3.5 s | Spacing for bulk download |
+| Top posts | Off | The floating button on profiles: the posts or reels the profile already loaded, sorted by likes, comments or views. Sends no request until **Load more**, which loads up to 200 at a time with the bulk delay |
 | Download saved posts | Off | The floating button on your Saved tab: all saved posts or the open collection. **List only (CSV)** saves links, authors, dates and captions without media |
 | Saved posts delay between requests | 1.5 to 3.5 s | Spacing for saved posts download |
 
@@ -101,6 +102,7 @@ Every Glassgram setting and its default. Open the settings page from the extensi
 | Download voice messages | Off | A download button on each voice message |
 | Hide typing indicator | Off | |
 | Hide "Seen" | Off | Opening a chat doesn't mark it as read |
+| Export a chat | On | The floating button in an open chat saves its loaded messages as a web page, optionally with photos and videos |
 | Keep unsent messages | Off | Shown in the chat with an unsent mark, and listed in the popup |
 | Remember received messages for | 30 days | 1 day to forever. Unsent messages stay until you clear them |
 | Unfollowers checker | Off | Opened from the popup or your own profile |

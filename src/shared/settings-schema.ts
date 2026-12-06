@@ -31,6 +31,7 @@ export const DEFAULTS = {
   'bulk.enabled': false,
   'bulk.delayMin': 1.5,
   'bulk.delayMax': 3.5,
+  'profile.topPosts': false,
   'saved.enabled': false,
   'saved.delayMin': 1.5,
   'saved.delayMax': 3.5,
@@ -91,6 +92,7 @@ export const DEFAULTS = {
 
   // Direct messages
   'dm.voiceDownload': false,
+  'dm.export': true,
   'privacy.dmHideTyping': false,
   'privacy.dmHideSeen': false,
   'dm.keepUnsent': false,
@@ -321,6 +323,13 @@ export const SECTIONS: Section[] = [
       { type: 'toggle', key: 'dm.voiceDownload', label: 'Download voice messages', desc: 'A download button on every voice message in your chats.' },
       {
         type: 'toggle',
+        key: 'dm.export',
+        label: 'Export a chat',
+        desc: 'In an open chat, the tools button saves its messages as a web page, optionally with its photos and videos.',
+        note: 'Saves the messages Instagram has loaded in the chat: scroll up first to include older ones. Nothing is sent anywhere.',
+      },
+      {
+        type: 'toggle',
         key: 'dm.keepUnsent',
         label: 'Keep unsent messages',
         desc: 'Remembers messages people send you. When someone unsends one, it stays in the chat with an unsent mark, and in a list in the popup. Stored only in this browser.',
@@ -449,6 +458,12 @@ export const SECTIONS: Section[] = [
       },
       { type: 'number', key: 'bulk.delayMin', label: 'Shortest wait between requests', min: 0.5, max: 30, step: 0.5, unit: 's', dependsOn: 'bulk.enabled' },
       { type: 'number', key: 'bulk.delayMax', label: 'Longest wait between requests', min: 1, max: 60, step: 0.5, unit: 's', dependsOn: 'bulk.enabled' },
+      {
+        type: 'toggle',
+        key: 'profile.topPosts',
+        label: 'Top posts',
+        desc: "A button on profiles that shows the posts or reels the profile already loaded, sorted by likes, comments or views. It sends no request until you press Load more, which loads up to 200 at a time, spaced with the bulk download waits above. Instagram's own grid can't be reordered: it only keeps the rows on screen.",
+      },
       {
         type: 'toggle',
         key: 'saved.enabled',

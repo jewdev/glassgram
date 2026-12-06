@@ -58,7 +58,7 @@ function find(src: RelaySource, match: (r: Record<string, unknown>) => boolean):
 
 // Everything a record links to adds up (a post with its owner, their pictures, tags… is over a
 // megabyte), so media keeps only the fields media.ts and story-extras.ts read.
-const MEDIA_FIELDS = ['pk', 'id', 'code', 'media_type', 'taken_at', 'video_duration', 'image_versions2', 'video_versions'];
+const MEDIA_FIELDS = ['pk', 'id', 'code', 'media_type', 'taken_at', 'video_duration', 'image_versions2', 'video_versions', 'like_count', 'comment_count', 'play_count'];
 const STORY_FIELDS = ['reel_mentions', 'story_bloks_stickers', 'story_feed_media', 'story_hashtags', 'story_link_stickers', 'story_locations', 'story_music_stickers', 'music_metadata'];
 /** Story stickers nest deep (story_bloks_stickers → bloks_sticker → sticker_data → …). */
 const STICKER_DEPTH = 6;
@@ -133,6 +133,58 @@ export function findHighlights(src: RelaySource, userId: string): { highlights: 
     .map((n) => ({ id: n.id as string, title: typeof n.title === 'string' ? n.title : '' }));
   const pageInfo = linked(src, conn.page_info)[0];
   return { highlights, more: pageInfo?.has_next_page === true };
+}
+
+// Relay merges every page of a profile's grid into one "handle" connection, which keeps them all
+// while the grid itself only keeps the rows on screen.
+const POSTS_GRID = '__PolarisProfilePostsTabContentQuery_connection_xdt_api__v1__feed__user_timeline_graphql_connection_connection(';
+const REELS_GRID = '__PolarisProfileReelsTabContentQuery_clips_connection_connection(';
+
+/**
+ * Every post (or reel) of `username`'s grid that Instagram loaded, API-shaped, and the cursor to
+ * load the ones after them. Null when that tab hasn't loaded.
+ */
+export function findProfileGrid(src: RelaySource, username: string, kind: 'posts' | 'reels'): { items: Record<string, unknown>[]; next: string | null } | null {
+  const name = username.toLowerCase();
+  let conn: Record<string, unknown> | undefined;
+  if (kind === 'posts') {
+    const root = src.get('client:root');
+    const key = root && Object.keys(root).find((k) => k.startsWith(POSTS_GRID) && k.toLowerCase().includes(`username:"${name}"`));
+    conn = key ? linked(src, root[key])[0] : undefined;
+  } else {
+    const user = find(src, (r) => typeof r.username === 'string' && r.username.toLowerCase() === name && Object.keys(r).some((k) => k.startsWith(REELS_GRID)));
+    const key = user && Object.keys(user).find((k) => k.startsWith(REELS_GRID));
+    conn = key ? linked(src, user[key])[0] : undefined;
+  }
+  if (!conn) return null;
+  const items = linked(src, conn.edges)
+    .map((e) => linked(src, e.node)[0])
+    // A reel's node wraps its media.
+    .map((n) => (n && 'media' in n ? linked(src, n.media)[0] : n))
+    .filter((m): m is Record<string, unknown> => !!m?.code)
+    .map((m) => pickMedia(src, m, false));
+  const page = linked(src, conn.page_info)[0];
+  return { items, next: page?.has_next_page === true && typeof page.end_cursor === 'string' ? page.end_cursor : null };
+}
+
+/** How deep a chat message nests: message → content → xma → preview_image → url. */
+const MESSAGE_DEPTH = 5;
+
+/**
+ * The chat at /direct/t/<key>/ as far as Instagram loaded it: its title and its messages, API-shaped
+ * (SlideMessage records, for shared/slide.ts). The link's id is the thread's thread_key; its
+ * messages are filed under thread_fbid.
+ */
+export function findThread(src: RelaySource, key: string): { title: string; messages: Record<string, unknown>[] } | null {
+  const t = find(src, (r) => r.__typename === 'XFBIGDirectViewerThread' && (String(r.thread_key) === key || String(r.thread_fbid) === key));
+  if (!t?.thread_fbid) return null;
+  const fbid = String(t.thread_fbid);
+  const messages: Record<string, unknown>[] = [];
+  for (const id of src.getRecordIDs()) {
+    const r = src.get(id);
+    if (r?.message_id && String(r.thread_fbid) === fbid) messages.push(denormalize(src, r, MESSAGE_DEPTH) as Record<string, unknown>);
+  }
+  return { title: typeof t.thread_title === 'string' ? t.thread_title : '', messages };
 }
 
 export interface KnownUser {

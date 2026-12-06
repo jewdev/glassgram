@@ -63,3 +63,21 @@ describe('linksExpireAt', () => {
     expect(linksExpireAt([cdn(), cdn('6720A1B2')])).toBe(0x6720a1b2 * 1000);
   });
 });
+
+describe('grid data', () => {
+  it('keeps a small thumbnail and the counts for sorting', () => {
+    const p = normalizeMedia({ code: 'R', media_type: 2, image_versions2: { candidates: [img(1080), img(240), img(480), img(320)] }, like_count: 5, comment_count: 0, play_count: 900 });
+    expect(p.thumb).toBe(img(320).url);
+    expect(p).toMatchObject({ likes: 5, comments: 0, views: 900 });
+  });
+
+  it("uses a carousel's first picture, and the largest one when all are small", () => {
+    expect(normalizeMedia({ code: 'C', carousel_media: [{ image_versions2: { candidates: [img(150, 'c'), img(240, 'c')] } }] }).thumb).toBe(img(240, 'c').url);
+  });
+
+  it('leaves counts Instagram did not send undefined', () => {
+    const p = normalizeMedia({ code: 'X', image_versions2: { candidates: [img(640)] }, like_count: null });
+    expect(p.likes).toBeUndefined();
+    expect(p.views).toBeUndefined();
+  });
+});
