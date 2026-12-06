@@ -48,6 +48,7 @@ function addStyles(root: ShadowRoot, hostCss: string) {
 }
 
 let theme = 'system';
+let glass = 'frosted';
 let motion = true;
 /** Top elements of our shadow roots; they carry the theme and the animations setting. */
 const themed = new Set<HTMLElement>();
@@ -58,6 +59,7 @@ let igThemeWatched = false;
 
 function applyLook(el: HTMLElement) {
   el.setAttribute('data-theme', theme);
+  el.setAttribute('data-glass', glass);
   el.setAttribute('data-motion', motion ? 'on' : 'off');
   // Not :host-context(html.__fb-dark-mode): Firefox has no :host-context().
   el.setAttribute('data-ig-theme', igTheme());
@@ -77,6 +79,12 @@ function refreshLook() {
 /** Our floating UI follows the extension's Appearance setting, not Instagram's own theme. */
 export function setTheme(next: string) {
   theme = next;
+  refreshLook();
+}
+
+/** The glass material of our UI: frosted, liquid or clear (see styles.css). */
+export function setGlass(next: string) {
+  glass = next;
   refreshLook();
 }
 

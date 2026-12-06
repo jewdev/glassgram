@@ -55,7 +55,7 @@ Open Instagram and hover over a post. Pin Glassgram from the puzzle-piece menu t
 > Keep the unzipped folder where it is. The browser reads the extension from it, so moving or
 > deleting it disables Glassgram.
 
-**To update**, wait for the **NEW** badge on Glassgram's icon, or press **Check now** in the settings sidebar.
+**To update**, wait for the **NEW** badge on Glassgram's icon, or press **Check now** in the **Upkeep** card of the settings page.
 The settings page shows what changed. Press **Update now**. The first time, Glassgram asks for the folder
 you picked with **Load unpacked**, because browsers don't tell extensions where they live. **Show me where
 it is** opens the page that lists the path, and picking the folder around it (like Downloads) works too.
@@ -140,8 +140,9 @@ closes.
 
 ### ✨ Small extras
 
-Exact timestamps, copy comment, save GIFs from comments, a searchable settings page with
-export/import, a popup with quick toggles, and a **health check** in the settings sidebar that tells
+Exact timestamps, copy comment, save GIFs from comments, three glass looks (Frosted, Liquid with
+refracting edges, or Clear), a searchable settings page with
+export/import, a popup with quick toggles, and a **health check** in the settings page's **Upkeep** card that tells
 you which features an Instagram change broke. It opens Home, a post, a profile, Reels, Explore and
 your inbox in a tab of its own, never a story or a chat, and sends Instagram nothing of its own.
 **Copy report** gives you a bug report without usernames or links. Every feature can be switched off;
@@ -166,7 +167,7 @@ In the image viewer: wheel to zoom, drag to pan, `0` to reset, `Esc` to close.
 Everything runs in your browser: no server, no analytics, nothing sent anywhere but Instagram. Requests
 use your logged-in session; the extension never sees your password. The one exception is the update
 check: twice a day it asks GitHub's public API for Glassgram's releases, sending nothing about you. Turn
-off **Check for updates automatically** in the settings sidebar to stop it. Settings sync via
+off **Check automatically** in the settings page's **Upkeep** card to stop it. Settings sync via
 `chrome.storage.sync`; scan data and unsent messages stay local.
 
 <details>

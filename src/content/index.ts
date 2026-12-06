@@ -27,7 +27,7 @@ import type { Feature } from './features/types';
 import { openUnfollowers } from './features/unfollowers';
 import { videoControls } from './features/video-controls';
 import { runHealthCheck } from './health';
-import { setMotion, setTheme } from './ui/dom';
+import { setGlass, setMotion, setTheme } from './ui/dom';
 
 // The channel to the page script must exist before Instagram's scripts do (see shared/page-channel.ts).
 connectPage();
@@ -76,6 +76,7 @@ function sync(s: Settings) {
   // Anonymous stories, DM privacy and link cleaning run in the page script.
   sendPageSettings(s);
   setTheme(s['ui.theme']);
+  setGlass(s['ui.glass']);
   setMotion(s['ui.animations']);
   for (const f of FEATURES) {
     const on = f.isEnabled(s) && !(healthTab && OFF_IN_HEALTH_TAB.has(f.id));

@@ -17,6 +17,11 @@ describe('sanitizeSettings', () => {
     });
   });
 
+  it('keeps only the three glass materials', () => {
+    expect(sanitizeSettings({ 'ui.glass': 'liquid' })).toEqual({ 'ui.glass': 'liquid' });
+    expect(sanitizeSettings({ 'ui.glass': 'mirror' })).toEqual({});
+  });
+
   it('rejects non-finite numbers and inherited keys', () => {
     expect(sanitizeSettings({ 'bulk.delayMin': Number.NaN })).toEqual({});
     expect(sanitizeSettings(Object.create({ 'video.loop': false }))).toEqual({});

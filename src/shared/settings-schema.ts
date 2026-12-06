@@ -5,6 +5,8 @@
 export const DEFAULTS = {
   // Appearance of the extension's own pages (settings, popup)
   'ui.theme': 'system' as 'system' | 'light' | 'dark',
+  // Glass material of the extension's pages and overlays: frosted, liquid (clearer, refracting edges) or clear
+  'ui.glass': 'frosted' as 'frosted' | 'liquid' | 'clear',
   // Animations in the extension's overlays on Instagram and its own pages (set from the settings sidebar)
   'ui.animations': true,
   // Look for new releases on GitHub twice a day (set from the settings sidebar)
@@ -142,6 +144,8 @@ export interface Section {
   icon: SectionIcon;
   /** Everyday features vs. power tools (risky, experimental, account-level). */
   half: 'everyday' | 'power';
+  /** A few words on the group's card on the settings page. */
+  summary: string;
   intro?: string;
   items: SettingDef[];
 }
@@ -150,6 +154,7 @@ export const SECTIONS: Section[] = [
   // ───────────── Everyday ─────────────
   {
     id: 'downloads',
+    summary: 'Toolbar, stories, right-click, file names',
     title: 'Downloads',
     icon: 'download',
     half: 'everyday',
@@ -184,6 +189,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'viewing',
+    summary: 'HD pictures, mentions, follow badge',
     title: 'Profiles & stories',
     icon: 'eye',
     half: 'everyday',
@@ -227,6 +233,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'feed',
+    summary: 'Ads, suggestions, tabs, muting',
     title: 'Feed',
     icon: 'feed',
     half: 'everyday',
@@ -258,6 +265,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'focus',
+    summary: 'Daily limit, reel counter',
     title: 'Focus',
     icon: 'focus',
     half: 'everyday',
@@ -296,6 +304,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'video',
+    summary: 'Controls, autoplay, next reel',
     title: 'Video',
     icon: 'play',
     half: 'everyday',
@@ -316,6 +325,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'messages',
+    summary: 'Voice messages, export, unsent',
     title: 'Messages',
     icon: 'message',
     half: 'everyday',
@@ -354,6 +364,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'links',
+    summary: 'Clean share links, redirects',
     title: 'Links',
     icon: 'link',
     half: 'everyday',
@@ -372,6 +383,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'shortcuts',
+    summary: 'Download, zoom, picture in picture',
     title: 'Keyboard shortcuts',
     icon: 'keyboard',
     half: 'everyday',
@@ -389,6 +401,7 @@ export const SECTIONS: Section[] = [
   // ───────────── Power tools ─────────────
   {
     id: 'privacy',
+    summary: 'Anonymous stories, hide "Seen"',
     title: 'Privacy',
     icon: 'shield',
     half: 'power',
@@ -442,6 +455,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'account',
+    summary: 'Bulk download, top posts, unfollowers',
     title: 'Account tools',
     icon: 'tools',
     half: 'power',

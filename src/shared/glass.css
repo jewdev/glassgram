@@ -20,6 +20,9 @@
   /* glass */
   --glass: light-dark(rgb(255 255 255 / 0.52), rgb(255 255 255 / 0.085));
   --glass-sat: 175%;
+  --glass-blur: blur(24px);
+  /* a light sweep across the panel; Liquid and Clear show it */
+  --glass-sheen: linear-gradient(transparent, transparent);
   --glass-strong: light-dark(rgb(255 255 255 / 0.72), rgb(30 33 46 / 0.78));
   --glass-rim: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.32));
   --glass-rim-low: light-dark(rgb(255 255 255 / 0.25), rgb(255 255 255 / 0.06));
@@ -78,6 +81,28 @@ button, input, select { font: inherit; color: inherit; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--fill-hover); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
 
+/* Glass: Frosted (the default, no attribute), Liquid or Clear, set from the settings header (theme.ts).
+   Liquid is clearer, with bright rims and edges that bend the field like a lens (lens.ts, Chromium).
+   Clear has no blur and almost no tint: the field shows through as it is. */
+:root[data-glass='liquid'] {
+  --glass: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.05));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.56), rgb(36 40 56 / 0.62));
+  --glass-blur: blur(4px);
+  --glass-sat: 160%;
+  --glass-rim: light-dark(rgb(255 255 255 / 0.98), rgb(255 255 255 / 0.5));
+  --glass-rim-low: light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.12));
+  --glass-sheen: linear-gradient(155deg, light-dark(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.1)), transparent 38%, transparent 65%, light-dark(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)));
+}
+:root[data-glass='clear'] {
+  --glass: light-dark(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.025));
+  --glass-strong: light-dark(rgb(255 255 255 / 0.46), rgb(44 48 66 / 0.5));
+  --glass-blur: blur(0);
+  --glass-sat: 100%;
+  --glass-rim: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.42));
+  --glass-rim-low: light-dark(rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.1));
+  --glass-sheen: linear-gradient(155deg, light-dark(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.06)), transparent 40%);
+}
+
 /* ---------------- light field ---------------- */
 .field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .field__pool { position: absolute; border-radius: 50%; filter: blur(56px); }
@@ -96,9 +121,11 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------------- glass material ---------------- */
 .glass {
   position: relative;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(24px) saturate(var(--glass-sat));
-  backdrop-filter: blur(24px) saturate(var(--glass-sat));
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur) saturate(var(--glass-sat));
+  /* --lens: Liquid's refracting edge, set per panel by lens.ts. Last, so the blur never samples
+     outside the panel; the lens only samples inward. */
+  backdrop-filter: var(--glass-blur) saturate(var(--glass-sat)) var(--lens,);
   box-shadow: inset 0 1px 0 var(--glass-rim-low), var(--glass-shadow);
 }
 /* specular rim: bright along the top-left edge, fading around — light caught by the glass edge */
@@ -183,7 +210,10 @@ button, input, select { font: inherit; color: inherit; }
 /* Animations turned off in the settings sidebar (see theme.ts). */
 :root[data-motion='off'] { scroll-behavior: auto !important; }
 :root[data-motion='off'] *, :root[data-motion='off'] *::before, :root[data-motion='off'] *::after { transition: none !important; animation: none !important; }
-@media (prefers-reduced-transparency: reduce) {
+/* Every glass turns solid when the system asks for less transparency or more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  /* Liquid and Clear's thinner fills go back to Frosted's */
+  :root[data-glass] { --glass-strong: light-dark(rgb(255 255 255 / 0.72), rgb(30 33 46 / 0.78)); }
   .glass { background: var(--glass-strong); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 

@@ -4,21 +4,21 @@ import { controlFor, switchControl } from '../shared/controls';
 import { sectionIcon } from '../shared/icons';
 import type { Message } from '../shared/messages';
 import { downloadRelease, renderReleaseNotes } from '../shared/release-notes';
-import { initTheme, setTheme, THEME_LABEL, THEME_ORDER, themeIcon, type ThemeChoice } from '../shared/theme';
+import { followGlass } from '../shared/lens';
+import { GLASS_LABEL, GLASS_ORDER, initTheme, setGlass, setTheme, THEME_LABEL, THEME_ORDER, themeIcon, type GlassChoice, type ThemeChoice } from '../shared/theme';
 import { loadSettings, onSettingsChanged, resetSettings, sanitizeSettings, saveSettings } from '../shared/settings';
 import { SECTIONS, type Section, type SectionIcon, type SettingDef, type SettingKey, type Settings } from '../shared/settings-schema';
 import { SIGNING_KEY } from '../shared/signing-key';
 import { availableUpdate, between, loadUpdateState, newerThan, onUpdateStateChanged, patchUpdateState, RELEASES_URL, type Release, type UpdateState } from '../shared/updates';
+import { groupFromHash, panelShown } from './groups';
 import { wireHealth } from './health';
 import { canSelfUpdate, forgetFolder, isBrave, savedFolder, selfUpdate, showInstallFolder, UpdateError, type Step } from './self-update';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const BADGE_TEXT = { experimental: 'Experimental', untested: 'Not tested yet', risky: 'Rate-limit risk', account: 'Account risk' } as const;
-const HALVES = [
-  { id: 'everyday', title: 'Everyday' },
-  { id: 'power', title: 'Power tools' },
-] as const;
+/** The risk a power group's card names: its features' badge. */
+const RISK_TEXT = { experimental: 'experimental', untested: 'not tested yet', risky: 'rate-limit risk', account: 'account risk' } as const;
 
 let settings: Settings;
 
@@ -217,7 +217,7 @@ function mainToggles(sec: Section): SettingDef[] {
 }
 
 function sectionPanel(sec: Section): HTMLElement {
-  const panel = el('section', 'panel glass');
+  const panel = el('section', `panel glass${sec.half === 'power' ? ' panel--power' : ''}`);
   panel.id = sec.id;
   panel.setAttribute('aria-labelledby', `${sec.id}-title`);
 
@@ -242,46 +242,37 @@ function sectionPanel(sec: Section): HTMLElement {
   return panel;
 }
 
-function navItem(sec: Section): HTMLElement {
-  const a = el('a', 'nav__item');
+/** A group's card in the overview: icon, name, a few words and its on-count. Opens the group. */
+function groupCard(sec: Section): HTMLElement {
+  const a = el('a', `group-card glass${sec.half === 'power' ? ' group-card--power' : ''}`);
   a.href = `#${sec.id}`;
   a.dataset.target = sec.id;
-  a.innerHTML = icon(sec.icon);
-  a.append(el('span', 'nav__label', sec.title));
-  const c = el('span', 'nav__count');
+  const ic = el('span', 'group-card__icon');
+  ic.innerHTML = icon(sec.icon);
+  const c = el('span', 'group-card__count');
   c.dataset.count = sec.id;
-  a.append(c);
+  a.append(ic, el('span', 'group-card__title', sec.title), el('span', 'group-card__summary', sec.summary), c);
   return a;
 }
+
+const sectionIds = SECTIONS.map((s) => s.id);
+/** The group shown while nothing is searched; follows the address (#feed). */
+let openGroup = groupFromHash(location.hash, sectionIds, sectionIds[0]);
 
 function render() {
   const nav = $('nav');
   const main = $('sections');
   const scrollY = window.scrollY;
-  nav.replaceChildren();
-  main.replaceChildren();
+  nav.replaceChildren(...SECTIONS.map(groupCard));
+  main.replaceChildren(...SECTIONS.map(sectionPanel));
 
-  for (const half of HALVES) {
-    const secs = SECTIONS.filter((s) => s.half === half.id);
-    const group = el('div', 'nav__group');
-    group.append(el('p', 'nav__heading', half.title));
-    secs.forEach((s) => group.append(navItem(s)));
-    nav.append(group);
-
-    const zone = el('div', `half half--${half.id}`);
-    const h = el('h2', 'half__title', half.title);
-    if (half.id === 'power') zone.append(h, el('p', 'half__sub', 'Risky, experimental or account-level features. Off by default.'));
-    else zone.append(h);
-    secs.forEach((s) => zone.append(sectionPanel(s)));
-    main.append(zone);
-  }
-
+  const total = SECTIONS.reduce((n, s) => n + s.items.length, 0);
+  $<HTMLInputElement>('search').placeholder = `Search ${total} settings`;
   renderPreview();
   renderAutoCheck();
   renderMotionToggle();
   refreshState();
-  applySearch(($('search') as HTMLInputElement).value);
-  observeNav();
+  applySearch($<HTMLInputElement>('search').value);
   window.scrollTo(0, scrollY);
 }
 
@@ -300,12 +291,17 @@ function refreshState() {
     const toggles = mainToggles(sec);
     const n = toggles.filter((d) => settings[d.key] === true).length;
     document.querySelectorAll<HTMLElement>(`[data-count="${sec.id}"]`).forEach((c) => {
-      c.textContent = c.classList.contains('nav__count') ? `${n}/${toggles.length}` : `${n} of ${toggles.length} on`;
+      let text = `${n} of ${toggles.length} on`;
+      if (c.classList.contains('group-card__count')) {
+        const badge = sec.items.find((d) => d.badge)?.badge;
+        if (sec.half === 'power' && badge) text += ` · ${RISK_TEXT[badge]}`;
+      }
+      c.textContent = text;
     });
   }
 }
 
-// ---------------- search ----------------
+// ---------------- search and the open group ----------------
 function applySearch(q: string) {
   const query = q.trim().toLowerCase();
   let any = false;
@@ -321,32 +317,30 @@ function applySearch(q: string) {
       f.classList.toggle('is-match', subHit); // open the drawer to show the matching sub-option
       panelHit ||= hit;
     });
-    panel.hidden = !panelHit;
+    panel.hidden = !panelShown(panel.id, openGroup, query, panelHit);
     any ||= panelHit;
   });
-  document.querySelectorAll<HTMLElement>('.half').forEach((h) => (h.hidden = ![...h.querySelectorAll('.panel')].some((p) => !(p as HTMLElement).hidden)));
-  document.querySelectorAll<HTMLElement>('.nav__item').forEach((a) => (a.hidden = !!document.getElementById(a.dataset.target!)?.hidden));
-  document.querySelectorAll<HTMLElement>('.nav__group').forEach((g) => (g.hidden = ![...g.querySelectorAll<HTMLElement>('.nav__item')].some((a) => !a.hidden)));
+  // Searching: the cards of groups without a match fade, and none is marked open.
+  document.querySelectorAll<HTMLElement>('.group-card').forEach((a) => {
+    const id = a.dataset.target!;
+    a.classList.toggle('is-dim', !!query && !!document.getElementById(id)?.hidden);
+    if (!query && id === openGroup) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  });
   $('empty').hidden = any;
   refreshState();
 }
 
-// ---------------- nav highlight ----------------
-let io: IntersectionObserver | undefined;
-function observeNav() {
-  io?.disconnect();
-  const items = new Map([...document.querySelectorAll<HTMLAnchorElement>('.nav__item')].map((a) => [a.dataset.target!, a]));
-  io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        items.forEach((a) => a.removeAttribute('aria-current'));
-        items.get(e.target.id)?.setAttribute('aria-current', 'true');
-      }
-    },
-    { rootMargin: '-25% 0px -65% 0px' },
-  );
-  document.querySelectorAll('.panel').forEach((p) => io!.observe(p));
+/** Opens the group the address names (a card link, back and forward, or a link from the popup). */
+function followHash() {
+  const id = groupFromHash(location.hash, sectionIds, '');
+  if (!id) return;
+  openGroup = id;
+  const search = $<HTMLInputElement>('search');
+  search.value = '';
+  applySearch('');
+  // Keep the cards in view and bring the group's panel up under them.
+  document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
 }
 
 // ---------------- footer actions ----------------
@@ -386,22 +380,22 @@ function wireActions() {
 }
 
 // ---------------- appearance ----------------
-function renderThemeControl(current: ThemeChoice) {
-  const group = $('theme');
+/** A radio group of icon chips (Appearance, Glass): picking one calls `pick` and redraws. */
+function renderSegmented<T extends string>(id: string, order: T[], labels: Record<T, string>, current: T, pick: (choice: T) => Promise<unknown>) {
+  const group = $(id);
   group.replaceChildren(
-    ...THEME_ORDER.map((choice) => {
+    ...order.map((choice) => {
       const b = el('button', 'segmented__opt');
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(choice === current));
       b.tabIndex = choice === current ? 0 : -1;
-      b.title = THEME_LABEL[choice];
-      b.innerHTML = themeIcon(choice);
-      b.append(el('span', 'segmented__label', THEME_LABEL[choice]));
+      b.title = labels[choice];
+      b.innerHTML = themeIcon(choice as ThemeChoice | GlassChoice);
+      b.append(el('span', 'segmented__label', labels[choice]));
       b.addEventListener('click', async () => {
-        renderThemeControl(choice);
-        settings['ui.theme'] = choice;
-        await setTheme(choice);
+        renderSegmented(id, order, labels, choice, pick);
+        await pick(choice);
         flashSaved();
       });
       return b;
@@ -411,11 +405,19 @@ function renderThemeControl(current: ThemeChoice) {
   group.onkeydown = (e) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     e.preventDefault();
-    const i = THEME_ORDER.indexOf(current) + (e.key === 'ArrowRight' ? 1 : -1);
-    const next = THEME_ORDER[(i + THEME_ORDER.length) % THEME_ORDER.length];
-    (group.children[THEME_ORDER.indexOf(next)] as HTMLButtonElement).click();
-    requestAnimationFrame(() => (group.children[THEME_ORDER.indexOf(next)] as HTMLButtonElement).focus());
+    const i = order.indexOf(current) + (e.key === 'ArrowRight' ? 1 : -1);
+    const next = order[(i + order.length) % order.length];
+    (group.children[order.indexOf(next)] as HTMLButtonElement).click();
+    requestAnimationFrame(() => (group.children[order.indexOf(next)] as HTMLButtonElement).focus());
   };
+}
+
+function renderThemeControl(current: ThemeChoice) {
+  renderSegmented('theme', THEME_ORDER, THEME_LABEL, current, (choice) => ((settings['ui.theme'] = choice), setTheme(choice)));
+}
+
+function renderGlassControl(current: GlassChoice) {
+  renderSegmented('glass', GLASS_ORDER, GLASS_LABEL, current, (choice) => ((settings['ui.glass'] = choice), setGlass(choice)));
 }
 
 // ---------------- updates ----------------
@@ -618,10 +620,12 @@ function wireUpdates() {
 
 // ---------------- init ----------------
 initTheme((choice) => renderThemeControl(choice));
+followGlass((choice) => renderGlassControl(choice));
 
 async function init() {
   settings = await loadSettings();
   renderThemeControl(settings['ui.theme']);
+  renderGlassControl(settings['ui.glass']);
   render();
   wireActions();
   wireUpdates();
@@ -631,6 +635,19 @@ async function init() {
 
   const search = $<HTMLInputElement>('search');
   search.addEventListener('input', () => applySearch(search.value));
+  window.addEventListener('hashchange', followHash);
+  // Clicking the open group's card while searching changes no hash: clear the search here.
+  $('nav').addEventListener('click', (e) => {
+    const card = (e.target as Element).closest<HTMLAnchorElement>('.group-card');
+    if (card && location.hash === `#${card.dataset.target}`) followHash();
+  });
+  // The popup's search box opens this page with ?q=…
+  const q = new URLSearchParams(location.search).get('q');
+  if (q) {
+    search.value = q;
+    applySearch(q);
+    search.focus();
+  }
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
     if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.closest('.kbd-btn')) {

@@ -30,27 +30,27 @@
           <h2 id="update-title" class="update__title"></h2>
           <p id="update-sub" class="update__sub"></p>
         </div>
+        <div class="update__actions">
+          <button id="update-get" class="pill-btn pill-btn--accent" type="button" title="How to update">Update</button>
+          <button id="update-skip" class="pill-btn pill-btn--quiet" type="button" title="Skip this version">Skip</button>
+        </div>
       </div>
       <details class="update__notes">
         <summary>What's new</summary>
         <div id="update-notes"></div>
       </details>
-      <div class="update__actions">
-        <button id="update-get" class="pill-btn pill-btn--accent" type="button">How to update</button>
-        <button id="update-skip" class="pill-btn pill-btn--quiet" type="button">Skip this version</button>
-      </div>
     </section>
 
     <p id="focus-today" class="today glass" hidden></p>
 
-    <section class="group" aria-labelledby="everyday-title">
-      <h1 id="everyday-title" class="group__title">Everyday <span id="count" class="count"></span></h1>
-      <div id="tiles" class="tiles"></div>
-    </section>
+    <form id="find-form" class="find glass" role="search">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <input id="find" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false" />
+    </form>
 
-    <section id="power" class="group" aria-labelledby="power-title" hidden>
-      <h2 id="power-title" class="group__title">Privacy</h2>
-      <div id="power-tiles" class="tiles tiles--wide"></div>
+    <section class="group" aria-labelledby="quick-title">
+      <h1 id="quick-title" class="group__title">Quick switches <span id="count" class="count"></span></h1>
+      <div id="tiles" class="quick glass"></div>
     </section>
 
     <nav class="dock glass" aria-label="Tools">
@@ -63,9 +63,9 @@
         <span>Unsent</span>
       </button>
       <button id="theme" class="dock__btn" type="button"></button>
-      <button id="settings" class="dock__btn" type="button">
+      <button id="settings" class="dock__btn dock__btn--accent" type="button">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-        <span>Settings</span>
+        <span>All settings</span>
       </button>
     </nav>
 

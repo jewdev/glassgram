@@ -12,12 +12,15 @@
   --ige-warn-bg: #fff6e0;
   --ige-warn-fg: #7a5200;
   --ige-shadow: 0 12px 40px rgb(0 0 0 / 0.18);
-  --ige-glass: rgb(24 26 34 / 0.38);
-  --ige-panel: rgb(255 255 255 / 0.62);
+  --ige-glass-base: rgb(24 26 34 / 0.38);
+  --ige-panel-base: rgb(255 255 255 / 0.62);
   --ige-panel-hi: rgb(255 255 255 / 0.5);
   --ige-rim: rgb(255 255 255 / 0.85);
   --ige-rim-low: rgb(255 255 255 / 0.3);
   --ige-blur: blur(22px) saturate(170%);
+  /* The fills surfaces use: the theme's, thinned or thickened by the glass below. */
+  --ige-panel: var(--ige-panel-base);
+  --ige-glass: var(--ige-glass-base);
   --ige-hover: rgb(120 130 160 / 0.16);
   /* Motion: things ease out as they appear and leave a little faster, back toward where they came from. */
   --ige-in: 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -39,7 +42,7 @@
   --ige-warn-bg: #3a2e12;
   --ige-warn-fg: #ffd98a;
   --ige-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
-  --ige-panel: rgb(34 36 48 / 0.58);
+  --ige-panel-base: rgb(34 36 48 / 0.58);
   --ige-panel-hi: rgb(255 255 255 / 0.08);
   --ige-rim: rgb(255 255 255 / 0.3);
   --ige-rim-low: rgb(255 255 255 / 0.07);
@@ -55,11 +58,33 @@
     --ige-warn-bg: #3a2e12;
     --ige-warn-fg: #ffd98a;
     --ige-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
-    --ige-panel: rgb(34 36 48 / 0.58);
+    --ige-panel-base: rgb(34 36 48 / 0.58);
     --ige-panel-hi: rgb(255 255 255 / 0.08);
     --ige-rim: rgb(255 255 255 / 0.3);
     --ige-rim-low: rgb(255 255 255 / 0.07);
     --ige-hover: rgb(255 255 255 / 0.12);
+  }
+}
+
+/* Glass (settings header): Frosted is the default above. Liquid is thinner and sharper, with brighter edges.
+   Clear has no blur, so it keeps a firmer tint: photos, videos and Instagram's page sit right behind it.
+   No refracting lens here: it would redraw on every video frame. */
+.ige-layer[data-glass='liquid'] {
+  --ige-panel: color-mix(in srgb, var(--ige-panel-base) 68%, transparent);
+  --ige-glass: color-mix(in srgb, var(--ige-glass-base) 80%, transparent);
+  --ige-blur: blur(8px) saturate(180%);
+}
+.ige-layer[data-glass='clear'] {
+  --ige-panel: color-mix(in srgb, var(--ige-panel-base) 85%, var(--ige-bg));
+  --ige-glass: color-mix(in srgb, var(--ige-glass-base) 75%, rgb(10 12 18));
+  --ige-blur: none;
+}
+/* Solid surfaces when the system asks for less transparency or more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ige-layer, .ige-layer[data-glass] {
+    --ige-panel: var(--ige-bg);
+    --ige-glass: rgb(24 26 34 / 0.94);
+    --ige-blur: none;
   }
 }
 
@@ -69,6 +94,10 @@
   backdrop-filter: var(--ige-blur);
   border: 1px solid var(--ige-rim-low);
   box-shadow: inset 0 1px 0 var(--ige-rim), inset 0 -1px 0 var(--ige-rim-low), 0 10px 30px -10px rgb(10 14 30 / 0.45);
+}
+/* Liquid: light caught on every edge, not only the top */
+.ige-layer[data-glass='liquid'] :is(.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar) {
+  box-shadow: inset 0 1px 0 var(--ige-rim), inset 1px 0 0 var(--ige-rim-low), inset -1px 0 0 var(--ige-rim-low), inset 0 -1px 0 var(--ige-rim-low), 0 10px 30px -10px rgb(10 14 30 / 0.45);
 }
 .ige-layer > * { pointer-events: auto; }
 .ige-layer *, .ige-layer *::before, .ige-layer *::after { box-sizing: border-box; }

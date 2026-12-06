@@ -1,4 +1,6 @@
+import { switchControl } from '../shared/controls';
 import { featureIcon } from '../shared/icons';
+import { followGlass } from '../shared/lens';
 import { initTheme, setTheme, THEME_LABEL, THEME_ORDER, themeIcon, type ThemeChoice } from '../shared/theme';
 import type { Message } from '../shared/messages';
 import { IG_URL } from '../shared/tabs';
@@ -28,63 +30,69 @@ function renderThemeButton(current: ThemeChoice) {
   };
 }
 
-const RISK_TEXT = { experimental: 'experimental', untested: 'not tested yet', risky: 'rate-limit risk', account: 'account risk' } as const;
+const BADGE_TEXT = { experimental: 'Experimental', untested: 'Not tested yet', risky: 'Rate-limit risk', account: 'Account risk' } as const;
 
-/** One quick toggle as a tap tile: icon, short label and On/Off. Power tools are drawn in red. */
-function tile(def: SettingDef, sec: Section, on: boolean, onChange: (on: boolean) => void): HTMLButtonElement {
+/** One quick switch as a row: icon, short label, its risk if any, and the switch. */
+function quickRow(def: SettingDef, sec: Section, on: boolean, onChange: (on: boolean) => void): HTMLElement {
   const power = sec.half === 'power';
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = `tile${power ? ' tile--risk' : ''}`;
-  btn.title = def.desc ? `${def.label}: ${def.desc}` : def.label;
+  const row = document.createElement('div');
+  row.className = `quick__row${power ? ' quick__row--risk' : ''}`;
+  row.title = def.desc ? `${def.label}: ${def.desc}` : def.label;
   const ic = document.createElement('span');
-  ic.className = 'tile__icon';
-  ic.innerHTML = featureIcon(def.key, sec.icon, 17);
-  const text = document.createElement('span');
-  text.className = 'tile__text';
-  const label = document.createElement('span');
-  label.className = 'tile__label';
-  // Power tiles span the row, so they have room for the full name.
+  ic.className = 'quick__icon';
+  ic.innerHTML = featureIcon(def.key, sec.icon, 16);
+  const label = document.createElement('label');
+  label.className = 'quick__label';
+  label.htmlFor = `quick-${def.key}`;
+  // Power rows have room for the full name: their risk sits beside it.
   label.textContent = power ? def.label : (def.short ?? def.label);
-  const state = document.createElement('span');
-  state.className = 'tile__state';
-  text.append(label, state);
-  btn.append(ic, text);
-  const render = (v: boolean) => {
-    btn.setAttribute('aria-pressed', String(v));
-    state.textContent = (v ? 'On' : 'Off') + (def.badge ? ` · ${RISK_TEXT[def.badge]}` : '');
-  };
-  render(on);
-  btn.addEventListener('click', () => {
-    on = !on;
-    render(on);
-    onChange(on);
-  });
-  return btn;
+  row.append(ic, label);
+  if (def.badge) {
+    const b = document.createElement('span');
+    b.className = 'quick__risk';
+    b.textContent = BADGE_TEXT[def.badge];
+    row.append(b);
+  }
+  const sw = switchControl(`quick-${def.key}`, on, def.label, onChange);
+  sw.classList.add('switch--sm');
+  row.append(sw);
+  return row;
 }
 
 initTheme(renderThemeButton);
+followGlass();
 
 async function init() {
   const settings: Settings = await loadSettings();
   const quick = SECTIONS.flatMap((sec) => sec.items.filter((d) => d.quick && d.type === 'toggle').map((def) => ({ def, sec })));
-  const everyday = quick.filter(({ sec }) => sec.half !== 'power');
 
   const updateCount = () => {
-    const on = everyday.filter(({ def }) => settings[def.key] === true).length;
-    $('count').textContent = `· ${on} on`;
+    const on = quick.filter(({ def }) => settings[def.key] === true).length;
+    $('count').textContent = `· ${on} of ${quick.length} on`;
   };
 
-  for (const { def, sec } of quick) {
-    const t = tile(def, sec, !!settings[def.key], (v) => {
-      (settings as Record<SettingKey, unknown>)[def.key] = v;
-      updateCount();
-      saveSettings({ [def.key]: v } as Partial<Settings>);
-    });
-    $(sec.half === 'power' ? 'power-tiles' : 'tiles').append(t);
+  // Everyday switches first, then the ones with a risk.
+  const ordered = [...quick.filter(({ sec }) => sec.half !== 'power'), ...quick.filter(({ sec }) => sec.half === 'power')];
+  for (const { def, sec } of ordered) {
+    $('tiles').append(
+      quickRow(def, sec, !!settings[def.key], (v) => {
+        (settings as Record<SettingKey, unknown>)[def.key] = v;
+        updateCount();
+        saveSettings({ [def.key]: v } as Partial<Settings>);
+      }),
+    );
   }
-  $('power').hidden = !quick.some(({ sec }) => sec.half === 'power');
   updateCount();
+
+  // Finding a setting opens the settings page with the search filled in.
+  $('find-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = ($('find') as HTMLInputElement).value.trim();
+    const page = chrome.runtime.getURL('src/options/index.html');
+    if (q) chrome.tabs.create({ url: `${page}?q=${encodeURIComponent(q)}` });
+    else chrome.runtime.openOptionsPage();
+    window.close();
+  });
 
   $('settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 

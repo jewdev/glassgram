@@ -17,76 +17,34 @@
     </div>
 
     <div class="shell">
-      <aside class="sidebar glass" aria-label="Settings navigation">
+      <header class="top">
         <div class="brand">
           <img class="brand__mark" src="/icons/icon.svg" width="32" height="32" alt="" aria-hidden="true" />
           <span class="brand__name">Glassgram</span>
+          <span id="version" class="brand__version"></span>
         </div>
 
-        <label class="search">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <label class="search glass">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input id="search" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" />
           <kbd class="search__key" aria-hidden="true">/</kbd>
         </label>
 
-        <nav id="nav" class="nav"></nav>
-
-        <div class="sidebar__foot">
-          <div class="sidebar__actions">
-            <button id="export" class="pill-btn" type="button">Export</button>
-            <button id="import" class="pill-btn" type="button">Import</button>
-            <button id="reset" class="pill-btn pill-btn--quiet" type="button">Reset</button>
-            <input id="import-file" type="file" accept="application/json" hidden />
-          </div>
-
-          <div class="side-toggle">
-            <label class="side-toggle__label" for="set-ui.animations">Animations</label>
-            <span id="motion-toggle"></span>
-          </div>
-
-          <section class="updates" aria-labelledby="health-title">
-            <div class="updates__head">
-              <h2 id="health-title" class="updates__title">Health</h2>
-              <button id="health-run" class="pill-btn pill-btn--quiet updates__btn" type="button">Run check</button>
-            </div>
-            <p id="health-status" class="updates__status" role="status" aria-live="polite">Not checked yet</p>
-          </section>
-
-          <section class="updates" aria-labelledby="updates-title">
-            <div class="updates__head">
-              <h2 id="updates-title" class="updates__title">Updates</h2>
-              <button id="update-check" class="pill-btn pill-btn--quiet updates__btn" type="button">Check now</button>
-            </div>
-            <p id="update-status" class="updates__status" role="status" aria-live="polite"></p>
-            <div class="updates__auto">
-              <label class="updates__label" for="set-updates.check">Check automatically</label>
-              <span id="update-auto"></span>
-            </div>
-          </section>
-
-          <footer class="sidebar__meta">
-            <p>Glassgram <span id="version"></span> · by <a href="https://github.com/jewdev" target="_blank" rel="noopener noreferrer">jewdev</a></p>
-            <p>Unofficial. Not affiliated with Instagram or Meta.</p>
-          </footer>
-        </div>
-      </aside>
-
-      <main class="content">
-        <header class="content__head">
-          <div>
-            <h1>Settings</h1>
-            <p class="content__sub">Changes apply instantly to open Instagram tabs.</p>
-          </div>
-          <div class="head__tools">
+        <div class="top__end">
             <a class="icon-link glass" href="https://github.com/jewdev/glassgram" target="_blank" rel="noopener noreferrer" aria-label="Glassgram on GitHub" title="GitHub">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" /></svg>
             </a>
-            <div id="theme" class="segmented glass" role="radiogroup" aria-label="Appearance"></div>
             <span id="saved" class="saved glass" role="status" aria-live="polite">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
               <span>Saved</span>
             </span>
-          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <header class="content__head">
+          <h1>Settings</h1>
+          <p class="content__sub">Changes apply instantly to open Instagram tabs. Pick a group, or search above.</p>
         </header>
 
         <section id="update" class="update-card glass" aria-labelledby="update-card-title" hidden>
@@ -176,9 +134,68 @@
           </div>
         </section>
 
-        <div id="sections" class="sections"></div>
+        <nav id="nav" class="groups" aria-label="Setting groups"></nav>
 
-        <p id="empty" class="empty glass" hidden>No settings match your search.</p>
+        <div class="layout">
+          <div class="layout__main">
+            <div id="sections" class="sections"></div>
+            <p id="empty" class="empty glass" hidden>No settings match your search.</p>
+          </div>
+
+          <aside class="side" aria-label="Glassgram">
+            <section class="side-card glass" aria-labelledby="look-title">
+              <h2 id="look-title" class="side-card__title"><span class="side-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16.5V20"/></svg></span>Appearance</h2>
+              <div class="side-row">
+                <span class="side-row__label">Theme</span>
+                <div id="theme" class="segmented" role="radiogroup" aria-label="Theme"></div>
+              </div>
+              <div class="side-row">
+                <span class="side-row__label">Glass</span>
+                <div id="glass" class="segmented" role="radiogroup" aria-label="Glass"></div>
+              </div>
+              <div class="side-row">
+                <label class="side-row__label" for="set-ui.animations">Animations</label>
+                <span id="motion-toggle"></span>
+              </div>
+            </section>
+
+            <section class="side-card glass" aria-labelledby="upkeep-title">
+              <h2 id="upkeep-title" class="side-card__title"><span class="side-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>Upkeep</h2>
+              <div class="side-item">
+                <div class="side-item__text">
+                  <h3>Updates</h3>
+                  <p id="update-status" class="updates__status" role="status" aria-live="polite"></p>
+                </div>
+                <button id="update-check" class="pill-btn" type="button">Check now</button>
+              </div>
+              <div class="side-row side-row--sub">
+                <label class="side-row__label" for="set-updates.check">Check automatically</label>
+                <span id="update-auto"></span>
+              </div>
+              <div class="side-item">
+                <div class="side-item__text">
+                  <h3>Health check</h3>
+                  <p id="health-status" class="updates__status" role="status" aria-live="polite">Not checked yet</p>
+                </div>
+                <button id="health-run" class="pill-btn" type="button">Run check</button>
+              </div>
+              <div class="side-item side-item--stack">
+                <h3>Your settings</h3>
+                <div class="side-actions">
+                  <button id="export" class="pill-btn" type="button">Export</button>
+                  <button id="import" class="pill-btn" type="button">Import</button>
+                  <button id="reset" class="pill-btn pill-btn--quiet pill-btn--risk" type="button">Reset</button>
+                  <input id="import-file" type="file" accept="application/json" hidden />
+                </div>
+              </div>
+            </section>
+
+            <footer class="side__meta">
+              <p>By <a href="https://github.com/jewdev" target="_blank" rel="noopener noreferrer">jewdev</a> · <a href="https://github.com/jewdev/glassgram" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+              <p>Unofficial. Not affiliated with Instagram or Meta.</p>
+            </footer>
+          </aside>
+        </div>
       </main>
 
       <!-- Same status as the header pill, for when that has scrolled out of view. -->

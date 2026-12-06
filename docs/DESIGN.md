@@ -237,11 +237,11 @@ The material is translucent but not invisible. Text always sits on a fill strong
 The palette is a cool neutral glass set with one indigo signal and one coral warning. The field pools supply ambient color, so components stay nearly colorless.
 
 ### Primary
-- **Indigo Signal** (accent / accent-dark): the on-state of every switch, the focus ring (2px outline, 2px offset), the caret, the active nav item's icon, and the section icon tile in the Everyday half. **Indigo Wash** (accent-soft) tints focus halos, text selection and Everyday icon tiles.
+- **Indigo Signal** (accent / accent-dark): the on-state of every switch, the focus ring (2px outline, 2px offset), the caret, the open group card's ring, and the icon tiles and counts of everyday groups. **Indigo Wash** (accent-soft) tints focus halos, text selection and everyday icon tiles.
 - **Accent Ink** (accent-ink / accent-ink-dark): text placed on a solid indigo or solid danger fill.
 
 ### Secondary
-- **Coral Risk** (risk / risk-dark): experimental and risky badges, the inline warning callout under a feature, the icon tiles in the Power tools half, and the Saved pill's error state. **Coral Wash** (risk-soft) is the fill behind risky badges, warnings and Power icon tiles.
+- **Coral Risk** (risk / risk-dark): experimental and risky badges, the inline warning callout under a feature, the icon tiles and counts of risky groups (Privacy, Account tools), and the Saved pill's error state. **Coral Wash** (risk-soft) is the fill behind risky badges, warnings and risky icon tiles.
 - **Danger Fill** (danger-fill, hover danger-fill-hover): the solid fill of a destructive confirm button. It is fixed across both schemes so white text keeps its contrast.
 
 ### Tertiary
@@ -255,7 +255,7 @@ The palette is a cool neutral glass set with one indigo signal and one coral war
 - **Glass / Glass Strong**: panel fill, then the denser fill used for focused inputs, the active nav item, the Saved pill, the confirm dialog and the reduced-transparency fallback.
 - **Glass Rim / Glass Rim Low**: the specular edge gradient and its inner top highlight.
 - **Fill / Fill Hover**: the neutral tint of controls, pill buttons, the search capsule, open drawers and hovered nav items.
-- **Hairline**: inset separators between rows and above the sidebar footer.
+- **Hairline**: inset separators between rows and between the parts of the Upkeep card.
 - **Switch Off**: the resting switch track.
 
 ### Named Rules
@@ -272,11 +272,11 @@ The palette is a cool neutral glass set with one indigo signal and one coral war
 
 ### Hierarchy
 - **Display** (700, 34px, 1.1, -0.025em; 28px under 860px): the single page title.
-- **Headline** (680, 20px, -0.015em): the two half titles, Everyday and Power tools. The dialog title uses the same weight at 18px.
+- **Headline** (650, 16 to 17px, -0.01em): group card titles and the Appearance and Upkeep card titles. The dialog title uses 680 at 18px.
 - **Title** (650, 17px, -0.01em): panel (group) names. The brand name uses 650 at 15px.
 - **Body** (400, 15px/1.45): the base text. Feature row labels are set at 560 (sub-option labels at 500). Nav items are set at 520.
 - **Body Small** (400, 13.5px): feature descriptions in Ink 2, capped at 60ch. Panel intros are 14px (62ch) and help text is 13px (70ch).
-- **Label** (600, 13px): pill buttons, the Saved pill and the warning callout (520). Counts are 12 to 13px with tabular numerals in Ink 3. Sidebar group labels are 12px at 600 in Ink 3, in sentence case.
+- **Label** (600, 13px): pill buttons, the Saved pill and the warning callout (520). Counts are 12 to 13px with tabular numerals in Ink 3. Group card counts are 12.5px at 600 in Indigo (Coral for risky groups).
 - **Badge** (650, 11.5px, +0.01em): status badges, sentence case.
 - **Mono** (13px): text fields, shortcut buttons (600) and the filename preview (12.5px).
 
@@ -287,13 +287,15 @@ The palette is a cool neutral glass set with one indigo signal and one coral war
 
 ## Layout
 
-- **Shell:** a centered two-column grid. A 272px sidebar sits beside a content column of up to 760px, with a 28px gap and 28px / 24px / 64px outer padding.
-- **Sidebar:** a sticky glass panel (top 28px, max height viewport minus 56px). From top to bottom it holds the brand, the search capsule, a scrolling nav grouped by half with an on-count per group, and a footer below a hairline: an Export, Import and Reset row; an Updates group (12px Ink 3 label with a quiet Check now button, a status line, and a compact switch for automatic checks); then, after another hairline, an 11.5px Ink 3 note with the version, credit and the unofficial disclaimer.
-- **Content:** a header row with the title and subline on the left and the Saved pill aligned to the bottom-right. The two halves follow, 36px apart. Within a half, panels sit 16px apart. Power tools carries one explanatory subline.
+- **Shell:** centered, up to 1240px wide, with 24px / 32px / 64px outer padding.
+- **Top bar:** a three-column grid. The brand, its mark and the version on the left; a 48px glass search capsule (up to 620px) in the middle; the GitHub link and the Saved pill on the right.
+- **Overview:** the page title and subline, then one glass card per settings group in a five-column grid (12px gap): an icon tile, the group's name, a few words (`summary` in the schema) and its on-count. Risky groups (Privacy, Account tools) use the Coral icon tile and count, with the risk named in the count. The open group's card carries a 2px Indigo (or Coral) inset ring.
+- **Open group:** below the cards, a two-column grid: the open group's panel on the left, and a sticky 360px column on the right with the **Appearance** card (Theme, Glass, Animations) and the **Upkeep** card (Updates, the health check, and Export / Import / Reset), then the credit and the unofficial note. The address (`#feed`) names the open group, so cards are plain links and Back works.
 - **Rows:** a two-column grid (text, then control on the right) with 13px / 12px padding and a 4px / 20px gap. Sub-option rows indent to 24px. Text settings stack the field below the label.
 - **Rhythm:** 4, 8, 12, 16, 20, 28 and 36px. 8px panel padding plus 12px row padding puts text 20px in from the glass edge.
-- **Search:** filters rows, panels and halves in place. Nav items and group labels with no matches hide, and a glass empty state appears when nothing matches. A sub-option that matches opens its drawer.
-- **Under 860px:** a single column. The sidebar becomes a sticky glass bar (top 8px) without the brand, and the nav becomes a horizontal chip row with no visible scrollbar. That row hides group labels and counts and fades out at its right edge (mask from 85%). Select, number and shortcut rows stack their control full-width beneath the label.
+- **Search:** while something is typed, every group with a match shows (not only the open one), rows without a match hide, and the cards of groups without one fade to 45%. A glass empty state appears when nothing matches. A sub-option that matches opens its drawer.
+- **Under 1100px:** the side column moves below the open group, and the cards fill as many columns as fit (170px minimum).
+- **Under 860px:** the search capsule drops to its own row, the cards go to two columns without their summary, and select, number and shortcut rows stack their control full-width beneath the label.
 
 ## Elevation & Depth
 
@@ -302,12 +304,14 @@ Depth comes from material more than from shadow. Every raised surface is the sam
 ### Shadow Vocabulary
 - **Glass lift, light** (`0 24px 48px -28px rgb(40 48 100 / 0.38), 0 2px 6px -2px rgb(40 48 100 / 0.12)`): every glass panel, paired with `inset 0 1px 0` Glass Rim Low.
 - **Glass lift, dark** (`0 30px 60px -30px rgb(0 0 0 / 0.75), 0 2px 8px -2px rgb(0 0 0 / 0.35)`).
-- **Active nav seat** (`0 1px 2px rgb(0 0 0 / 0.08)` plus the inset rim): the selected nav item sitting on the sidebar glass.
+- **Open card ring** (a 2px inset Indigo ring over the glass shadow): the card of the group shown below.
 - **Switch knob** (`0 3px 8px rgb(0 0 0 / 0.18), 0 1px 1px rgb(0 0 0 / 0.08)`).
 - **Focus halo** (`0 0 0 3px` Indigo Wash, plus `0 0 0 1px` Indigo for fields): focus and listening states, never at rest.
 
 ### Glass Recipe
-Fill Glass. Backdrop `blur(24px) saturate(175%)` in light and `saturate(120%)` in dark. A 1px rim drawn as a masked border gradient at 155deg: full Glass Rim at 0%, Rim Low at 28%, transparent at 55%, Rim Low at 85%, full Rim at 100%. Then the glass lift shadow. Under `prefers-reduced-transparency: reduce`, the fill becomes Glass Strong and the blur is removed.
+Fill Glass. Backdrop `blur(24px) saturate(175%)` in light and `saturate(120%)` in dark. A 1px rim drawn as a masked border gradient at 155deg: full Glass Rim at 0%, Rim Low at 28%, transparent at 55%, Rim Low at 85%, full Rim at 100%. Then the glass lift shadow. Under `prefers-reduced-transparency: reduce` or `prefers-contrast: more`, the fill becomes Glass Strong and the blur is removed.
+
+That recipe is **Frosted**, the default of the user's Glass choice (`data-glass` on `<html>`, `ui.glass`). **Liquid** thins the fill (light 0.30, dark 0.05), drops the blur to 4px, brightens both rims, adds a 155deg sheen, and bends the field at each panel's edge with an SVG displacement lens (`lens.ts`, Chromium only). **Clear** removes the blur and nearly all tint. In the overlays on Instagram, Liquid thins the fills and Clear removes the blur but thickens the tint, since raw photos and video sit behind them.
 
 ### Named Rules
 **The One Material Rule.** A raised surface is glass made with this recipe, or it is a fill tint sitting on glass. No opaque cards and no ad-hoc borders.
@@ -349,13 +353,13 @@ Corners are concentric: an element nested inside another uses a smaller radius, 
 - **Disabled:** 50% opacity.
 
 ### Search Capsule
-- A 38px capsule in Fill with a 16px magnifier and a "/" keycap hint. On focus it turns Glass Strong with the Indigo Wash halo, and the keycap hides.
+- A 48px glass capsule in the top bar with an 18px magnifier, a placeholder that counts the settings ("Search 69 settings") and a "/" keycap hint. On focus it gains the Indigo Wash halo, and the keycap hides. The popup's **Find a setting** capsule (38px) opens the settings page with `?q=` filled in.
 
-### Navigation
-- Items are 18px line icons (1.8 stroke) with a label and a tabular count, on a 12px radius in Ink 2. Hover adds Fill and Ink.
-- **Active:** a Glass Strong seat with the soft seat shadow. The icon turns Indigo.
-- Group labels (Everyday, Power tools) are 12px Ink 3 in sentence case. They mirror the half titles in the content and hide when search empties their group.
-- **Mobile:** a horizontal row of chips with an edge fade, as described in Layout.
+### Group Cards
+- One glass card per group, 22px radius: a 34px icon tile (Indigo Wash, or Coral Wash for risky groups), the name, a 13px Ink 2 summary and an on-count pinned to the bottom. Hover lifts 2px. The open card carries a 2px inset ring; while searching, cards without a match fade.
+
+### Popup
+- A header with the brand and the Instagram status pill, the Find a setting capsule, then **Quick switches** as one glass list in two columns: rows of a 26px icon tile, the short label and a small switch. Risky switches come last and span both columns with a Coral risk chip. The popup is 440px wide, so everything fits within Chrome's 600px popup height, even with the update banner (a single row with Update and Skip) and the Today line. A tools dock closes the popup; its **All settings** button is filled Indigo.
 
 ### Panels
 - Glass, a 28px radius and 8px padding. The head holds a 30px icon tile (9px radius) tinted Indigo Wash in Everyday and Coral Wash in Power tools, a title-weight group name and an "N of M on" count. An optional intro (14px, Ink 2) follows.

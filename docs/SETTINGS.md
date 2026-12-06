@@ -113,9 +113,19 @@ Every Glassgram setting and its default. Open the settings page from the extensi
 
 </details>
 
-The settings sidebar also has **Check for updates automatically** (on). Glassgram asks GitHub for new
-releases twice a day and shows a **NEW** badge on its icon when one is out. **Check now** checks right away.
+The settings page opens on a card for each group above; pick one to show it, or search across all of
+them. The popup's **Find a setting** box opens the page with your search filled in.
 
-The sidebar also has **Animations** (on). Turn it off to stop the fades and slides on Glassgram's toolbars,
+The **Upkeep** card has **Check automatically** (on). Glassgram asks GitHub for new releases twice a day
+and shows a **NEW** badge on its icon when one is out. **Check now** checks right away. The same card runs
+the health check and exports, imports or resets your settings.
+
+The **Appearance** card has the theme (System, Light or Dark) and **Glass**: **Frosted** (the default), **Liquid** or **Clear**. Liquid is
+thinner, with bright edges that bend what is behind them like a lens; the bending needs a Chromium
+browser, so in Firefox Liquid is a clearer frost. Clear has no blur. On Instagram, where photos and
+videos sit right behind Glassgram's toolbars and dialogs, Clear keeps a firmer tint so text stays
+readable. With your system set to reduce transparency or increase contrast, every glass turns solid.
+
+The Appearance card also has **Animations** (on). Turn it off to stop the fades and slides on Glassgram's toolbars,
 menus and dialogs, and on the settings page and popup. Glassgram also skips them when your system asks for
 reduced motion.

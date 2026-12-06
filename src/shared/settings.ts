@@ -30,7 +30,7 @@ export function saveSettings(patch: Partial<Settings>): Promise<Settings> {
 }
 
 /** Choices for settings that are changed outside the generated settings list. */
-const EXTRA_CHOICES: Partial<Record<SettingKey, string[]>> = { 'ui.theme': ['system', 'light', 'dark'] };
+const EXTRA_CHOICES: Partial<Record<SettingKey, string[]>> = { 'ui.theme': ['system', 'light', 'dark'], 'ui.glass': ['frosted', 'liquid', 'clear'] };
 
 const DEFS = new Map<SettingKey, SettingDef>(SECTIONS.flatMap((s) => s.items.map((d) => [d.key, d] as const)));
 
