@@ -1,0 +1,2 @@
+# LF in the repository and the working copy, whatever core.autocrlf says.
+* text=auto eol=lf
