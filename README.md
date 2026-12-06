@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/abb1b6a7-bf13-4582-89c4-b036c513649f
 ## Install
 
 Glassgram isn't in a web store yet, so you load it by hand. It takes about a minute and needs no
-coding tools.
+coding tools. It needs Chrome, Edge or Brave version 111 or later.
 
 1. Download **[glassgram.zip](https://github.com/jewdev/glassgram/releases/latest/download/glassgram.zip)**
    and unzip it. On Windows, right-click it and pick **Extract All**.

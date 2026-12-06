@@ -28,6 +28,8 @@ export default defineManifest(({ mode }) => {
       { matches: IG, js: ['src/inject/main-world.ts'], run_at: 'document_start', world: 'MAIN' },
       { matches: IG, js: ['src/content/index.ts'], run_at: 'document_start' },
     ],
+    // 111: first Chrome with `world: 'MAIN'` content scripts in the manifest and with color-mix().
+    ...(!firefox && { minimum_chrome_version: '111' }),
     ...(firefox && {
       browser_specific_settings: {
         // 128: first Firefox with `world: 'MAIN'` content scripts.
