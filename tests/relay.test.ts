@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { denormalize, findMedia, findReel, findUser, type RelaySource } from '../src/shared/relay';
+import { denormalize, findHighlights, findMedia, findReel, findUser, type RelaySource } from '../src/shared/relay';
 
 /** A record source like the one Instagram's Relay environment exposes (shapes from instagram.com). */
 function source(records: Record<string, Record<string, unknown>>): RelaySource {
@@ -96,5 +96,38 @@ describe('lookups', () => {
     expect(reel.items).toHaveLength(1);
     expect(reel.user?.username).toBe('Someone');
     expect(findReel(store, 'highlight:1')).toBeNull();
+  });
+});
+
+describe('findHighlights', () => {
+  // As instagram.com's profile page stores its highlights tray (December 2026).
+  const conn = 'client:root:xdt_api__v1__user_id__paginated_highlights_tray_connection(first:"12",user_id:"25")';
+  const tray = (hasNext: boolean) =>
+    source({
+      'client:root': {
+        'xdt_api__v1__user_id__paginated_highlights_tray_connection(first:"12",user_id:"25")': { __ref: conn },
+        'xdt_api__v1__user_id__paginated_highlights_tray_connection(first:"12",user_id:"99")': { __ref: 'other' },
+      },
+      [conn]: { edges: { __refs: ['e1', 'e2'] }, page_info: { __ref: 'pi' } },
+      e1: { node: { __ref: 'XDTReelDict:highlight:2' } },
+      e2: { node: { __ref: 'XDTReelDict:highlight:1' } },
+      'XDTReelDict:highlight:2': { id: 'highlight:2', title: 'Trips' },
+      'XDTReelDict:highlight:1': { id: 'highlight:1' },
+      pi: { has_next_page: hasNext },
+    });
+
+  it("lists the user's highlights in the tray's order", () => {
+    expect(findHighlights(tray(false), '25')).toEqual({
+      highlights: [
+        { id: 'highlight:2', title: 'Trips' },
+        { id: 'highlight:1', title: '' },
+      ],
+      more: false,
+    });
+  });
+
+  it('says when Instagram has more than it loaded, and finds nothing for another user', () => {
+    expect(findHighlights(tray(true), '25')?.more).toBe(true);
+    expect(findHighlights(tray(false), '7')).toBeNull();
   });
 });

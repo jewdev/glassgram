@@ -373,6 +373,11 @@ export function getReelItems(reelId: string, offline = false): Promise<ResolvedP
   return items;
 }
 
+/** The highlights this profile page loaded for `userId` (the first 12), or null when it has none loaded. */
+export function getHighlights(userId: string) {
+  return bridgeSafe<{ highlights: { id: string; title: string }[]; more: boolean } | null>('getHighlights', { id: userId }, null);
+}
+
 async function loadReel(reelId: string, offline: boolean): Promise<ResolvedPost[]> {
   // The tray Instagram loaded to show it; the request only when it isn't there.
   const known = await bridgeSafe<Reel | null>('getReel', { id: reelId }, null);
@@ -385,8 +390,8 @@ async function fetchReel(reelId: string): Promise<ResolvedPost[]> {
   await assertNotCoolingDown();
   // Instagram's own story query first: REST reels_media answers 500 since late 2026.
   try {
-    const reel = await bridge<Reel | null>('reelMedia', { id: reelId }, 30000);
-    if (reel?.items?.length) return reelPosts(reel);
+    // An answer without the reel: nothing posted right now (or the account is private).
+    return reelPosts((await bridge<Reel | null>('reelMedia', { id: reelId }, 30000)) ?? undefined);
   } catch (e) {
     if ((e as Error).message === 'RATE_LIMITED') {
       startCooldown();

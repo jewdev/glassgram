@@ -2,13 +2,13 @@ import { getUserId, myUserId } from '../core/api';
 import { currentRoute, onRouteChange, type Route } from '../core/router';
 import { getSettings } from '../core/state';
 import { h, icon, ICONS, uiLayer } from '../ui/dom';
-import { openBulkDownload, openSavedDownload } from './bulk-download';
+import { openBulkDownload, openSavedDownload, openStoriesDownload } from './bulk-download';
 import { openUnfollowers } from './unfollowers';
 import type { Feature } from './types';
 
 let refresh: (() => void) | undefined;
 
-/** Floating action button on profile pages: bulk download, saved posts download, unfollowers checker. */
+/** Floating action button on profile pages: bulk download (posts, stories), saved posts download, unfollowers checker. */
 export const profileTools: Feature = {
   id: 'profile-tools',
   isEnabled: (s) => s['bulk.enabled'] || s['saved.enabled'] || s['account.unfollowers'],
@@ -45,6 +45,7 @@ export const profileTools: Feature = {
         if (s['saved.enabled']) items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openSavedDownload(saved)), html: `${icon(ICONS.grid, 16)}<span>${label}</span>` }));
       } else if (s['bulk.enabled']) {
         items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openBulkDownload(username)), html: `${icon(ICONS.grid, 16)}<span>Download all posts</span>` }));
+        items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openStoriesDownload(username)), html: `${icon(ICONS.downloadAll, 16)}<span>Download stories &amp; highlights</span>` }));
       }
       if (s['account.unfollowers']) {
         // Only from Instagram's page data: no lookup request just to decide whether to show a menu item.

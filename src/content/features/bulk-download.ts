@@ -1,6 +1,6 @@
 import { send, type DownloadResult } from '../../shared/messages';
 import type { DownloadJob, ResolvedPost } from '../../shared/types';
-import { ApiError, getProfileSummary, getSavedPage, getUserFeedPage, jitter } from '../core/api';
+import { ApiError, getHighlights, getProfileSummary, getReelItems, getSavedPage, getUserFeedPage, getUserId, jitter } from '../core/api';
 import { jobsForPost, zipNameFor } from '../core/download';
 import { postsCsv, saveCsv } from '../core/post-csv';
 import { getSettings } from '../core/state';
@@ -17,8 +17,10 @@ interface Source {
   title: string;
   /** Base name of the ZIP and CSV files. */
   fileName: string;
-  /** Label of the "how many" field. */
-  countLabel: string;
+  /** Label of the "how many" field; without one, everything is downloaded. */
+  countLabel?: string;
+  /** What is being collected, for the progress line: "posts", "stories". */
+  noun: string;
   /** "123 posts" line, loaded when the dialog opens. */
   summary: () => Promise<{ total?: number; text: string }>;
   page: (cursor?: string) => Promise<Page>;
@@ -36,6 +38,7 @@ export function openBulkDownload(username: string) {
     title: `Download posts · @${username}`,
     fileName: `${username}_posts`,
     countLabel: 'Latest posts to download',
+    noun: 'posts',
     summary: async () => {
       // Post count is nice-to-have; pagination only needs the username.
       let profile: { mediaCount?: number; isPrivate?: boolean } = {};
@@ -59,9 +62,42 @@ export function openSavedDownload(collection: string) {
     title: all ? 'Download saved posts' : 'Download this collection',
     fileName: all ? 'saved_posts' : `saved_${collection}`,
     countLabel: 'Latest saved posts to download',
+    noun: 'posts',
     summary: async () => ({ text: all ? 'All posts you saved, newest first.' : 'The posts in this collection, newest first.' }),
     page: (cursor) => getSavedPage(collection, cursor),
     delay: () => ({ min: getSettings()['saved.delayMin'], max: getSettings()['saved.delayMax'] }),
+  });
+}
+
+/**
+ * A profile's current stories and the highlights its page loaded, one reel per request. Read with
+ * Instagram's story query, which marks nothing as seen.
+ */
+export function openStoriesDownload(username: string) {
+  let reels: string[] = [];
+  return openBulk({
+    title: `Download stories · @${username}`,
+    fileName: `${username}_stories`,
+    noun: 'stories',
+    summary: async () => {
+      let userId: string;
+      try {
+        userId = await getUserId(username);
+      } catch (e) {
+        return { text: `Couldn't look up @${username}: ${(e as Error).message}` };
+      }
+      const hl = await getHighlights(userId);
+      const n = hl?.highlights.length ?? 0;
+      reels = [userId, ...(hl?.highlights.map((x) => x.id) ?? [])];
+      const which = !n ? 'no highlights loaded' : `${hl!.more ? 'the first ' : ''}${n} ${n === 1 ? 'highlight' : 'highlights'}`;
+      return { text: `Current stories and ${which}. Nothing is marked as seen.` };
+    },
+    page: async (cursor) => {
+      const i = Number(cursor ?? 0);
+      if (!reels[i]) return { posts: [] };
+      return { posts: await getReelItems(reels[i]), next: i + 1 < reels.length ? String(i + 1) : undefined };
+    },
+    delay: () => ({ min: getSettings()['bulk.delayMin'], max: getSettings()['bulk.delayMax'] }),
   });
 }
 
@@ -104,7 +140,7 @@ async function openBulk(src: Source) {
     h('p', {}, text),
     h('div', { class: 'ige-form' },
       ...filters,
-      h('label', { class: 'ige-field' }, h('span', {}, src.countLabel), limit),
+      src.countLabel ? h('label', { class: 'ige-field' }, h('span', {}, src.countLabel), limit) : null,
       h('label', { class: 'ige-field' }, h('span', {}, 'Save as'), mode),
     ),
     h('p', { class: 'ige-warn' }, `Requests are spaced ${delay.min}–${delay.max}s apart to avoid rate limits. Long lists take a while.`),
@@ -127,7 +163,7 @@ async function openBulk(src: Source) {
     startBtn.disabled = true;
     m.body.querySelectorAll('input, select').forEach((el) => ((el as HTMLInputElement).disabled = true));
     cancelBtn.textContent = 'Cancel';
-    const max = Math.max(1, Number(limit.value) || total);
+    const max = src.countLabel ? Math.max(1, Number(limit.value) || total) : Infinity;
     const posts: ResolvedPost[] = [];
     let next: string | undefined;
 
@@ -138,7 +174,8 @@ async function openBulk(src: Source) {
         const page = await src.page(next);
         posts.push(...page.posts);
         next = page.next;
-        setProgress(Math.min(posts.length, max), max, `Found ${Math.min(posts.length, max)} / ${max} posts…`);
+        const found = Math.min(posts.length, max);
+        setProgress(found, max === Infinity ? 0 : max, max === Infinity ? `Found ${found} ${src.noun}…` : `Found ${found} / ${max} ${src.noun}…`);
         if (next && posts.length < max) await jitter(delay.min, delay.max);
       } while (next && posts.length < max);
       if (cancelled) return;
@@ -146,7 +183,7 @@ async function openBulk(src: Source) {
 
       if (mode.value === 'csv') {
         saveCsv(`${src.fileName}_${new Date().toISOString().slice(0, 10)}.csv`, postsCsv(picked));
-        setProgress(1, 1, `Done — list of ${picked.length} posts saved.`);
+        setProgress(1, 1, `Done — list of ${picked.length} ${src.noun} saved.`);
         toast('List saved', 'success');
         return;
       }
@@ -193,7 +230,7 @@ async function openBulk(src: Source) {
       }
       toast('Bulk download finished', 'success');
     } catch (e) {
-      const msg = e instanceof ApiError && e.rateLimited ? `${e.message} Collected ${posts.length} posts before stopping.` : (e as Error).message;
+      const msg = e instanceof ApiError && e.rateLimited ? `${e.message} Collected ${posts.length} ${src.noun} before stopping.` : (e as Error).message;
       status.textContent = msg;
       status.className = 'ige-error';
     } finally {

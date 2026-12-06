@@ -116,6 +116,25 @@ export function findReel(src: RelaySource, reelId: string): { items: Record<stri
   return items.length ? { items, user: owner ? { username: owner.username as string | undefined } : undefined } : null;
 }
 
+const HIGHLIGHTS_FIELD = 'xdt_api__v1__user_id__paginated_highlights_tray_connection(';
+
+/**
+ * The highlights a profile page loaded for user `userId`, in its order: `highlight:<id>` reel ids.
+ * Instagram loads the first 12; `more` says there are others.
+ */
+export function findHighlights(src: RelaySource, userId: string): { highlights: { id: string; title: string }[]; more: boolean } | null {
+  const root = src.get('client:root');
+  const key = root && Object.keys(root).find((k) => k.startsWith(HIGHLIGHTS_FIELD) && k.includes(`user_id:"${userId}"`));
+  const conn = key ? linked(src, root[key])[0] : undefined;
+  if (!conn) return null;
+  const highlights = linked(src, conn.edges)
+    .map((e) => linked(src, e.node)[0])
+    .filter((n): n is Record<string, unknown> => !!n && typeof n.id === 'string' && n.id.startsWith('highlight:'))
+    .map((n) => ({ id: n.id as string, title: typeof n.title === 'string' ? n.title : '' }));
+  const pageInfo = linked(src, conn.page_info)[0];
+  return { highlights, more: pageInfo?.has_next_page === true };
+}
+
 export interface KnownUser {
   id: string;
   /** Small profile picture, when Instagram loaded it. */

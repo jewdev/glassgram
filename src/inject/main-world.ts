@@ -14,7 +14,7 @@
 import { filterLightspeedRequest, filterMqttFrame, mqttPubAck } from '../shared/lightspeed';
 import { cleanInstagramUrl, isSingleInstagramUrl, unwrapLinkShim } from '../shared/links';
 import { hooksFor, NO_PAGE_SETTINGS, offerPort, type Found, type FromPage, type Hook, type PageSettings, type ToPage } from '../shared/page-channel';
-import { findMedia, findReel, findUser, type RelaySource } from '../shared/relay';
+import { findHighlights, findMedia, findReel, findUser, type RelaySource } from '../shared/relay';
 import { collectDmEvents, decodeGatewayFrame, type DmEvent } from '../shared/slide';
 import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeFetch, replace } from './stealth';
 
@@ -809,6 +809,7 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
     getMedia: ({ code }) => fromStore((src) => findMedia(src, String(code))),
     getUser: ({ username }) => fromStore((src) => findUser(src, String(username))),
     getReel: ({ id }) => fromStore((src) => findReel(src, String(id))),
+    getHighlights: ({ id }) => fromStore((src) => findHighlights(src, String(id))),
     /** For the health check: is the Relay store reachable, and which query formats were captured. */
     health: () => ({ relay: !!getRelaySource(), templates: [...templates.keys()] }),
     profilePosts: async ({ username, after }) => {
