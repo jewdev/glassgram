@@ -34,7 +34,9 @@ function evaluate() {
   frame = 0;
   if (!pointer) return;
   const stack = document.elementsFromPoint(pointer.x, pointer.y);
-  const media = stack.find(isMedia);
+  const at = stack.findIndex(isMedia);
+  // elementsFromPoint also lists what is painted over, e.g. the explore grid under a reel opened on top of it.
+  const media = at >= 0 && !isCovered(stack.slice(0, at), stack[at].getBoundingClientRect()) ? (stack[at] as MediaEl) : undefined;
   const onOwnUi = stack.length > 0 && isOwnUi(stack[0]);
 
   if (media) {
@@ -55,6 +57,29 @@ function evaluate() {
       emit(null);
     }, 250);
   }
+}
+
+/** Whether a colour from getComputedStyle is (nearly) opaque: `rgb(…)`, or `rgba(…)` with alpha 0.9 or more. */
+function isOpaque(color: string): boolean {
+  const m = /^rgba?\(([^)]+)\)$/.exec(color.trim());
+  if (!m) return false;
+  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+  return parts.length < 4 || Number(parts[3]) >= 0.9;
+}
+
+/**
+ * Whether any of `above` (elements painted over the media) hides it: an opaque box over at least half
+ * of `rect`. Instagram's transparent tap layers and small buttons over a video don't count.
+ */
+export function isCovered(above: Element[], rect: DOMRect): boolean {
+  const area = rect.width * rect.height;
+  return above.some((e) => {
+    if (isOwnUi(e)) return false;
+    const r = e.getBoundingClientRect();
+    const w = Math.min(r.right, rect.right) - Math.max(r.left, rect.left);
+    const h = Math.min(r.bottom, rect.bottom) - Math.max(r.top, rect.top);
+    return w > 0 && h > 0 && w * h >= area / 2 && isOpaque(getComputedStyle(e).backgroundColor);
+  });
 }
 
 /**
