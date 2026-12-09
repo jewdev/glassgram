@@ -89,14 +89,14 @@
 }
 
 /* shared glass surface: translucent fill, blur, specular rim */
-.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar {
+.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-volpop, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar {
   -webkit-backdrop-filter: var(--ige-blur);
   backdrop-filter: var(--ige-blur);
   border: 1px solid var(--ige-rim-low);
   box-shadow: inset 0 1px 0 var(--ige-rim), inset 0 -1px 0 var(--ige-rim-low), 0 10px 30px -10px rgb(10 14 30 / 0.45);
 }
 /* Liquid: light caught on every edge, not only the top */
-.ige-layer[data-glass='liquid'] :is(.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar) {
+.ige-layer[data-glass='liquid'] :is(.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-volpop, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar) {
   box-shadow: inset 0 1px 0 var(--ige-rim), inset 1px 0 0 var(--ige-rim-low), inset -1px 0 0 var(--ige-rim-low), inset 0 -1px 0 var(--ige-rim-low), 0 10px 30px -10px rgb(10 14 30 / 0.45);
 }
 .ige-layer > * { pointer-events: auto; }
@@ -199,7 +199,6 @@
 }
 /* The bar is as wide as the video; on a narrow one, drop the least needed controls instead of spilling out. */
 .ige-vbar { container-type: inline-size; }
-@container (max-width: 450px) { .ige-vbar__vol { display: none; } }
 @container (max-width: 380px) { .ige-vbar__time { display: none; } }
 @container (max-width: 300px) { .ige-vbar__loop { display: none; } }
 @container (max-width: 262px) { .ige-vbar__pip { display: none; } }
@@ -209,7 +208,25 @@
 .ige-vbar .ige-btn.is-active { color: #6cc4ff; }
 .ige-vbar__time { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.9; }
 .ige-vbar__seek { flex: 1; min-width: 40px; }
-.ige-vbar__vol { width: 64px; }
+/* Volume slider: pops up over the volume button, stood on end. */
+.ige-volpop {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 116px;
+  border-radius: 12px;
+  background: var(--ige-glass);
+  color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 6px) scale(0.95);
+  transform-origin: bottom center;
+  transition: opacity var(--ige-out), transform var(--ige-out), visibility 0s linear 0.12s;
+}
+.ige-volpop.is-open { opacity: 1; visibility: visible; transform: translateX(-50%); transition: opacity var(--ige-in), transform var(--ige-in); }
+.ige-vbar__vol { flex: none; width: 92px; transform: rotate(-90deg); }
 .ige-vbar__speed {
   height: 26px;
   min-width: 42px;

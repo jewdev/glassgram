@@ -156,6 +156,8 @@ export const videoControls: Feature = {
     const speedMenu = h('div', { class: 'ige-dlmenu ige-speedmenu', role: 'menu', 'aria-label': 'Playback speed' });
     const muteBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Mute / unmute' });
     const vol = h('input', { class: 'ige-range ige-vbar__vol', type: 'range', min: '0', max: '1', step: '0.05', value: '1', 'aria-label': 'Volume' });
+    // The slider pops up over the volume button on hover, beside the bar for the same blur reason as the speed menu.
+    const volPop = h('div', { class: 'ige-volpop' }, vol);
     const loopBtn = h('button', { class: 'ige-btn ige-btn--sm ige-vbar__loop', type: 'button', title: 'Loop', html: icon(ICONS.loop, 16) });
 
     // Firefox has no picture-in-picture API (it puts its own PiP button on videos), so no button there.
@@ -163,8 +165,8 @@ export const videoControls: Feature = {
     const pipBtn = h('button', { class: 'ige-btn ige-btn--sm ige-vbar__pip', type: 'button', title: 'Picture in picture', html: icon(ICONS.pip, 16) });
     const fsBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Fullscreen', html: icon(ICONS.fullscreen, 16) });
 
-    const bar = h('div', { class: 'ige-vbar' }, playBtn, time, seek, speed, muteBtn, vol, loopBtn, ...(pipSupported ? [pipBtn] : []), fsBtn);
-    uiLayer().append(bar, speedMenu);
+    const bar = h('div', { class: 'ige-vbar' }, playBtn, time, seek, speed, muteBtn, loopBtn, ...(pipSupported ? [pipBtn] : []), fsBtn);
+    uiLayer().append(bar, speedMenu, volPop);
 
     const render = () => {
       if (!video) return;
@@ -247,6 +249,33 @@ export const videoControls: Feature = {
       }
     });
     const onSpeedDocClick = () => closeSpeed();
+
+    let volTimer: number | undefined;
+    const closeVol = () => {
+      clearTimeout(volTimer);
+      volPop.classList.remove('is-open');
+    };
+    const openVol = () => {
+      clearTimeout(volTimer);
+      const r = muteBtn.getBoundingClientRect();
+      volPop.style.left = `${r.left + r.width / 2}px`;
+      volPop.style.bottom = `${innerHeight - r.top + 8}px`;
+      volPop.classList.add('is-open');
+    };
+    const closeVolSoon = () => {
+      clearTimeout(volTimer);
+      // Still dragging the slider with the pointer outside: wait for the drag to end.
+      volTimer = window.setTimeout(() => (vol.matches(':active') ? closeVolSoon() : closeVol()), 300);
+    };
+    for (const el of [muteBtn, volPop]) {
+      el.addEventListener('pointerenter', openVol);
+      el.addEventListener('pointerleave', closeVolSoon);
+      el.addEventListener('focusin', openVol);
+      el.addEventListener('focusout', closeVolSoon);
+    }
+    volPop.addEventListener('click', stop);
+    volPop.addEventListener('mousedown', stop);
+    volPop.addEventListener('keydown', stop);
     document.addEventListener('click', onSpeedDocClick);
     const saveVolume = (muted: boolean, level?: number) => {
       savedMuted = muted;
@@ -428,9 +457,13 @@ export const videoControls: Feature = {
       if (!hv || !(hv.el instanceof HTMLVideoElement)) {
         bar.classList.remove('is-visible');
         closeSpeed();
+        closeVol();
         return;
       }
-      if (hv.el !== video) closeSpeed();
+      if (hv.el !== video) {
+        closeSpeed();
+        closeVol();
+      }
       bind(hv.el);
       const r = hv.rect;
       const bottom = Math.min(innerHeight, r.bottom);
@@ -459,6 +492,7 @@ export const videoControls: Feature = {
       document.removeEventListener('click', onSpeedDocClick);
       bar.remove();
       speedMenu.remove();
+      volPop.remove();
     };
   },
   onSettings() {
