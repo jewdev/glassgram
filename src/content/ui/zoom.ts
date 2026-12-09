@@ -1,10 +1,10 @@
-import { h, iconButton, uiLayer } from './dom';
+import { copyButton, h, iconButton, uiLayer } from './dom';
 
 export interface ZoomOptions {
   src: string;
   caption?: string;
   onDownload?: () => void;
-  onCopy?: () => void;
+  onCopy?: () => Promise<unknown>;
 }
 
 /** Full-screen image viewer: wheel to zoom, drag to pan, double-click to reset, Esc to close. */
@@ -97,7 +97,7 @@ export function openZoom(opts: ZoomOptions) {
       'div',
       { class: 'ige-zoom__actions' },
       opts.onDownload ? iconButton('download', 'Download', opts.onDownload) : null,
-      opts.onCopy ? iconButton('link', 'Copy image URL', opts.onCopy) : null,
+      opts.onCopy ? copyButton('link', 'Copy image URL', opts.onCopy) : null,
       iconButton('open', 'Open in new tab', () => window.open(opts.src, '_blank', 'noopener')),
       iconButton('close', 'Close (Esc)', close),
     ),

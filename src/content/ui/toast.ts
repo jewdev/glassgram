@@ -20,11 +20,14 @@ export function toast(message: string, kind: Kind = 'info', ms = 3200): { update
   return { update: (m: string) => (el.textContent = m), close };
 }
 
-export async function copyText(text: string, label = 'Copied') {
+/** True when the text reached the clipboard. */
+export async function copyText(text: string, label = 'Copied'): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     toast(label, 'success', 1800);
+    return true;
   } catch {
     toast('Clipboard blocked by the browser', 'error');
+    return false;
   }
 }
