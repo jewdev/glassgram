@@ -150,22 +150,21 @@ export const videoControls: Feature = {
     const playBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Play / pause' });
     const time = h('span', { class: 'ige-vbar__time' }, '0:00 / 0:00');
     const seek = h('input', { class: 'ige-range ige-vbar__seek', type: 'range', min: '0', max: '1000', value: '0', step: '1', 'aria-label': 'Seek' });
-    const speed = h(
-      'select',
-      { class: 'ige-vbar__speed', title: 'Playback speed', 'aria-label': 'Playback speed' },
-      ...SPEEDS.map((v) => h('option', { value: v }, `${v}×`)),
-    );
+    // A native <select> opens an OS-styled list that ignores the theme, so the speeds open in a glass menu.
+    const speed = h('button', { class: 'ige-vbar__speed', type: 'button', title: 'Playback speed', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, '1×');
+    // Beside the bar, not in it: the bar's backdrop blur would keep a nested menu from blurring the page.
+    const speedMenu = h('div', { class: 'ige-dlmenu ige-speedmenu', role: 'menu', 'aria-label': 'Playback speed' });
     const muteBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Mute / unmute' });
     const vol = h('input', { class: 'ige-range ige-vbar__vol', type: 'range', min: '0', max: '1', step: '0.05', value: '1', 'aria-label': 'Volume' });
-    const loopBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Loop', html: icon(ICONS.loop, 16) });
+    const loopBtn = h('button', { class: 'ige-btn ige-btn--sm ige-vbar__loop', type: 'button', title: 'Loop', html: icon(ICONS.loop, 16) });
 
     // Firefox has no picture-in-picture API (it puts its own PiP button on videos), so no button there.
     const pipSupported = 'pictureInPictureEnabled' in document && document.pictureInPictureEnabled;
-    const pipBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Picture in picture', html: icon(ICONS.pip, 16) });
+    const pipBtn = h('button', { class: 'ige-btn ige-btn--sm ige-vbar__pip', type: 'button', title: 'Picture in picture', html: icon(ICONS.pip, 16) });
     const fsBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Fullscreen', html: icon(ICONS.fullscreen, 16) });
 
     const bar = h('div', { class: 'ige-vbar' }, playBtn, time, seek, speed, muteBtn, vol, loopBtn, ...(pipSupported ? [pipBtn] : []), fsBtn);
-    uiLayer().append(bar);
+    uiLayer().append(bar, speedMenu);
 
     const render = () => {
       if (!video) return;
@@ -176,9 +175,7 @@ export const videoControls: Feature = {
       vol.value = String(video.muted ? 0 : video.volume);
       // Instagram drops the rate to 0 while seeking/buffering; keep showing the real speed.
       if (video.playbackRate > 0) {
-        const rate = String(video.playbackRate);
-        if (![...speed.options].some((o) => o.value === rate)) speed.append(h('option', { value: rate }, `${rate}×`));
-        speed.value = rate;
+        speed.textContent = `${video.playbackRate}×`;
       }
       loopBtn.classList.toggle('is-active', video.loop);
       pipBtn.classList.toggle('is-active', !!pipSource && pipSource === video);
@@ -208,11 +205,49 @@ export const videoControls: Feature = {
       if (video?.duration) video.currentTime = (Number(seek.value) / 1000) * video.duration;
     });
     seek.addEventListener('change', () => (seeking = false));
-    speed.addEventListener('change', () => {
+    const closeSpeed = () => {
+      speed.setAttribute('aria-expanded', 'false');
+      speedMenu.classList.remove('is-open');
+    };
+    const openSpeed = () => {
       if (!video) return;
-      manualSpeed.add(video);
-      video.playbackRate = Number(speed.value);
+      const current = String(video.playbackRate);
+      speedMenu.replaceChildren(
+        ...SPEEDS.map((v) =>
+          h('button', {
+            class: 'ige-menuitem',
+            type: 'button',
+            role: 'menuitemradio',
+            'aria-checked': String(v === current),
+            onClick: () => {
+              closeSpeed();
+              if (!video) return;
+              manualSpeed.add(video);
+              video.playbackRate = Number(v);
+            },
+          }, `${v}×`),
+        ),
+      );
+      const r = speed.getBoundingClientRect();
+      speedMenu.style.left = `${r.left + r.width / 2}px`;
+      speedMenu.style.bottom = `${innerHeight - r.top + 8}px`;
+      speed.setAttribute('aria-expanded', 'true');
+      speedMenu.classList.add('is-open');
+      (speedMenu.querySelector<HTMLElement>('[aria-checked="true"]') ?? (speedMenu.firstElementChild as HTMLElement | null))?.focus({ preventScroll: true });
+    };
+    speed.addEventListener('click', () => (speedMenu.classList.contains('is-open') ? closeSpeed() : openSpeed()));
+    // Clicks inside our shadow root reach the document retargeted to its host; keep them from Instagram.
+    speedMenu.addEventListener('click', stop);
+    speedMenu.addEventListener('mousedown', stop);
+    speedMenu.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        closeSpeed();
+        speed.focus({ preventScroll: true });
+      }
     });
+    const onSpeedDocClick = () => closeSpeed();
+    document.addEventListener('click', onSpeedDocClick);
     const saveVolume = (muted: boolean, level?: number) => {
       savedMuted = muted;
       if (level !== undefined) savedVolume = level;
@@ -226,6 +261,8 @@ export const videoControls: Feature = {
       video.muted = !video.muted;
       if (!video.muted && video.volume === 0) video.volume = savedVolume || 0.5;
       saveVolume(video.muted);
+      // Like loop: show the new state now, not when the volumechange event comes back.
+      render();
     });
     vol.addEventListener('input', () => {
       if (!video) return;
@@ -390,8 +427,10 @@ export const videoControls: Feature = {
     const off = onHover((hv) => {
       if (!hv || !(hv.el instanceof HTMLVideoElement)) {
         bar.classList.remove('is-visible');
+        closeSpeed();
         return;
       }
+      if (hv.el !== video) closeSpeed();
       bind(hv.el);
       const r = hv.rect;
       const bottom = Math.min(innerHeight, r.bottom);
@@ -417,7 +456,9 @@ export const videoControls: Feature = {
       document.removeEventListener('keydown', onPipKey, true);
       document.removeEventListener('ended', onEnded, true);
       document.removeEventListener('timeupdate', onTime, true);
+      document.removeEventListener('click', onSpeedDocClick);
       bar.remove();
+      speedMenu.remove();
     };
   },
   onSettings() {

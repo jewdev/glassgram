@@ -197,6 +197,13 @@
   transform: translateY(6px);
   transition: opacity var(--ige-out), transform var(--ige-out), visibility 0s linear 0.12s;
 }
+/* The bar is as wide as the video; on a narrow one, drop the least needed controls instead of spilling out. */
+.ige-vbar { container-type: inline-size; }
+@container (max-width: 450px) { .ige-vbar__vol { display: none; } }
+@container (max-width: 380px) { .ige-vbar__time { display: none; } }
+@container (max-width: 300px) { .ige-vbar__loop { display: none; } }
+@container (max-width: 262px) { .ige-vbar__pip { display: none; } }
+@container (max-width: 228px) { .ige-vbar__speed { display: none; } }
 .ige-vbar.is-visible { opacity: 1; visibility: visible; transform: none; transition: opacity var(--ige-in), transform var(--ige-in); }
 .ige-vbar .ige-btn:hover { background: rgb(255 255 255 / 0.16); }
 .ige-vbar .ige-btn.is-active { color: #6cc4ff; }
@@ -205,15 +212,34 @@
 .ige-vbar__vol { width: 64px; }
 .ige-vbar__speed {
   height: 26px;
-  border: 0;
-  border-radius: 7px;
-  padding: 0 4px;
-  background: rgb(255 255 255 / 0.14);
+  min-width: 42px;
+  border: 1px solid var(--ige-rim-low);
+  border-radius: 8px;
+  padding: 0 7px;
+  background: rgb(255 255 255 / 0.12);
   color: #fff;
   font: 600 12px/1 inherit;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background var(--ige-in);
 }
-.ige-vbar__speed option { color: #000; }
+.ige-vbar__speed:hover, .ige-vbar__speed[aria-expanded='true'] { background: rgb(255 255 255 / 0.22); }
+.ige-vbar__speed:focus-visible { outline: 2px solid #6cc4ff; outline-offset: 1px; }
+/* Speed list: the download menu's glass, opening up out of the speed button. */
+.ige-speedmenu {
+  min-width: 76px;
+  gap: 1px;
+  transform: translate(-50%, 6px) scale(0.95);
+  transform-origin: bottom center;
+}
+.ige-speedmenu.is-open { transform: translateX(-50%); }
+.ige-speedmenu .ige-menuitem {
+  justify-content: center;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ige-speedmenu .ige-menuitem[aria-checked='true'] { color: #6cc4ff; background: rgb(108 196 255 / 0.16); }
 .ige-range { accent-color: #fff; height: 4px; cursor: pointer; }
 
 /* ---------- toasts ---------- */
