@@ -34,7 +34,7 @@
 ## See Glassgram in action
 
 <!-- markdownlint-disable-next-line MD034 -- GitHub embeds the video only from a bare URL -->
-https://github.com/user-attachments/assets/abb1b6a7-bf13-4582-89c4-b036c513649f
+https://github.com/user-attachments/assets/2ab2f440-6069-403e-ac08-878edc5dbae2
 
 <sub>The Instagram pages in the video are a recreation with fictional accounts. The Glassgram pages are real.</sub>
 

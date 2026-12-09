@@ -1,6 +1,6 @@
 # Glassgram promo video
 
-Source for `docs/glassgram-promo.mp4` (and `.webm`): a 104 second, 1920×1080 product video.
+Source for `docs/glassgram-promo.mp4` (and `.webm`): a 128 second, 1920×1080 product video.
 
 Every frame is rendered from HTML in headless Chromium, then encoded with FFmpeg. The soundtrack and
 sound effects are synthesized in code, so no stock footage, music, or samples are involved.
@@ -21,8 +21,8 @@ A full render takes a few minutes. Useful flags:
 
 | Command | What it does |
 | :--- | :--- |
-| `node render.mjs --stills 6.5,38,63` | PNG stills into `out/stills/` for quick review |
-| `node render.mjs --from 41 --to 49.5 --out out/feed.mp4` | Render one slice |
+| `node render.mjs --stills 6.5,52,113` | PNG stills into `out/stills/` for quick review |
+| `node render.mjs --from 64.5 --to 73.5 --out out/feed.mp4` | Render one slice |
 | `node render.mjs --no-webm` | Skip the VP9 encode |
 | `node render.mjs --reencode` | Re-encode from the frames already in `out/segments` (no re-render) |
 | `node render.mjs --mp4-mb 9.3` | Size budget for the MP4. GitHub only plays files under ~10 MB in its file viewer |
@@ -36,12 +36,12 @@ A full render takes a few minutes. Useful flags:
 
 - **Real:** the settings page and the toolbar popup are the built extension pages from `dist/`,
   running in iframes. A small `chrome.*` stand-in (`shim/chrome-shim.js`) replaces the extension
-  APIs, and the scenes flip the real switches and popup tiles. The update card shows the real
-  v1.6.0 release (notes and assets from GitHub) as a v1.5.0 install sees it, and the health check
-  runs for real against a stand-in Instagram tab that answers with what `src/content/health.ts`
-  reports on the home feed. Glassgram's in-page UI (download toolbar and its Video / MP3 menu,
-  video bar, image viewer, story panel, follow badge, unfollowers dialog with its history and
-  unfollow queue, focus timer and block screen, reel counter, unsent-message mark and panel, voice
+  APIs, and the scenes flip the real switches, pick the real glass looks, and type into the popup's
+  search box. The update card shows the real v2.0.0 release (its assets from GitHub, its notes shortened) as a
+  v1.9.0 install sees it, and the health check runs for real: it walks a stand-in tab through its
+  six pages, and each page answers with what `src/content/health.ts` reports there. Glassgram's in-page UI (download toolbar and its Video / MP3 menu,
+  video bar, image viewer, story panel, follow badge, tools button and its menu, stories download,
+  top posts and chat export dialogs, unfollowers dialog with its history and unfollow queue, focus timer and block screen, reel counter, unsent-message mark and panel, voice
   download button, toasts) uses the extension's own stylesheet
   (`src/content/ui/styles.css`), class names and icons. The icons are parsed from
   `src/content/ui/dom.ts` and `src/shared/icons.ts` at render time. Labels, toast texts, filename
@@ -58,7 +58,7 @@ A full render takes a few minutes. Useful flags:
 | :--- | :--- |
 | `index.html` | The 1920×1080 stage |
 | `src/timeline.js` | Scene timings, interaction beats and sound cues, shared by picture and sound |
-| `src/scenes/*.js` | One function per scene (`account.js`: unfollowers, unsent messages, small extras; `focus.js`: focus mode and reel counter). Each one returns `{ root, update(t) }`, a pure function of time |
+| `src/scenes/*.js` | One function per scene (`account.js`: unfollowers, unsent messages, small extras, stories download, top posts, chat export; `focus.js`: focus mode and reel counter). Each one returns `{ root, update(t) }`, a pure function of time |
 | `src/ig.js` | Instagram UI recreation and the browser window frame |
 | `src/kit.js` | Captions, cursor, Glassgram UI helpers |
 | `src/art.js` | Procedural SVG artwork (landscapes, city, reel animation, avatars) |
@@ -70,10 +70,11 @@ To retime the video, edit `src/timeline.js`. The sound effects follow automatica
 
 ## Scene order
 
-Problem → Glassgram → Downloads → Sound only (MP3) → HD profile pictures → Story mentions → Follow
-badge → Unfollowers checker (scan history, keep list, unfollow queue) → Declutter + following-only
-feed → Video controls → Focus mode + reel counter → Clean links + privacy settings → Keep unsent
-messages → Small extras (timestamps, copy comment, Save GIF, voice download, right-click,
+Problem → Glassgram → Glass looks (Frosted, Liquid, Clear) → Downloads → Sound only (MP3) →
+Stories and highlights download → HD profile pictures → Story mentions → Follow badge → Top posts →
+Unfollowers checker (scan history, keep list, unfollow queue) → Declutter, mute words +
+following-only feed → Video controls + picture in picture → Focus mode + reel counter → Clean links +
+privacy settings → Keep unsent messages → Chat export → Small extras (timestamps, copy comment, Save GIF, voice download, right-click,
 shortcuts) → Settings page + popup tiles → Health check + one-click update → Runs in your browser /
 open source → Call to action.
 

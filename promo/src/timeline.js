@@ -7,21 +7,25 @@ export const BPM = 120;
 export const SCENES = {
   problem: [0, 5.5],
   hero: [5.5, 11],
-  download: [11, 19],
-  sound: [19, 23.5],
-  avatar: [23.5, 29],
-  story: [29, 34.5],
-  follow: [34.5, 39],
-  unfollowers: [39, 47.5],
-  feed: [47.5, 55.5],
-  video: [55.5, 61],
-  focus: [61, 67],
-  privacy: [67, 73],
-  messages: [73, 79.5],
-  extras: [79.5, 84],
-  settings: [84, 93],
-  local: [93, 97.5],
-  cta: [97.5, 104.5],
+  glass: [11, 17],
+  download: [17, 25],
+  sound: [25, 29.5],
+  profileDl: [29.5, 35],
+  avatar: [35, 40.5],
+  story: [40.5, 46],
+  follow: [46, 50.5],
+  topPosts: [50.5, 56],
+  unfollowers: [56, 64.5],
+  feed: [64.5, 73.5],
+  video: [73.5, 80],
+  focus: [80, 86],
+  privacy: [86, 92],
+  messages: [92, 98.5],
+  chatExport: [98.5, 103.5],
+  extras: [103.5, 108],
+  settings: [108, 117],
+  local: [117, 121.5],
+  cta: [121.5, 128.5],
 };
 
 export const DURATION = SCENES.cta[1];
@@ -50,13 +54,18 @@ export const UF = {
   unfollow: at('unfollowers', 6.0),
   go: at('unfollowers', 6.75),
 };
-export const FE = { toggles: all('feed', [1.0, 1.85, 2.7, 3.55, 4.3, 5.05]) };
-export const VI = { hover: at('video', 0.5), seekFrom: at('video', 1.0), seekTo: at('video', 1.8), speed: all('video', [2.3, 2.85]), volFrom: at('video', 3.4), volTo: at('video', 4.1), loop: at('video', 4.6) };
+// Switches in the order the feed panel lists them; `mute` is when the mute field gets typed into (between the 2nd and 3rd switch).
+export const FE = { toggles: all('feed', [1.0, 1.8, 3.9, 4.65, 5.4, 6.15]), mute: at('feed', 2.6), muted: at('feed', 3.35) };
+export const GL = { looks: all('glass', [1.6, 3.1, 4.6]) };
+export const PD = { fab: at('profileDl', 0.8), item: at('profileDl', 1.45), open: at('profileDl', 1.55), start: at('profileDl', 2.6), zip: at('profileDl', 3.6), done: at('profileDl', 4.4) };
+export const TP = { fab: at('topPosts', 0.7), item: at('topPosts', 1.3), open: at('topPosts', 1.4), sort: at('topPosts', 2.7), reels: at('topPosts', 3.9) };
+export const CE = { fab: at('chatExport', 0.7), item: at('chatExport', 1.25), open: at('chatExport', 1.35), save: at('chatExport', 2.5), page: at('chatExport', 3.1) };
+export const VI = { hover: at('video', 0.5), seekFrom: at('video', 1.0), seekTo: at('video', 1.8), speed: all('video', [2.3, 2.85]), volFrom: at('video', 3.4), volTo: at('video', 4.1), loop: at('video', 4.6), pip: at('video', 5.3) };
 export const FC = { swipes: all('focus', [0.95, 1.75, 2.55]), low: at('focus', 3.0), block: at('focus', 3.85) };
 export const PR = { copy: at('privacy', 0.8), clean: at('privacy', 1.9), cut: at('privacy', 3.1), toggle: at('privacy', 4.4) };
 export const MS = { msg1: at('messages', 0.5), msg2: at('messages', 1.1), unsend: at('messages', 2.0), ghost: at('messages', 2.55), popup: at('messages', 3.85), click: at('messages', 4.55), panel: at('messages', 4.75) };
 export const XT = { cards: at('extras', 0.35), fire: all('extras', [1.2, 1.6, 2.0, 2.4, 2.8, 3.2]) };
-export const SE = { swap: at('settings', 3.1), popup: at('settings', 3.7), popupToggle: at('settings', 4.8), popupClose: at('settings', 5.55), back: at('settings', 5.65), health: at('settings', 6.6), update: at('settings', 7.75) };
+export const SE = { swap: at('settings', 3.1), popup: at('settings', 3.7), popupToggle: at('settings', 4.5), find: at('settings', 4.9), popupClose: at('settings', 5.55), back: at('settings', 5.65), health: at('settings', 6.3), update: at('settings', 7.6) };
 export const LO = { lines: all('local', [1.1, 1.7, 2.3]) };
 export const CT = { line: at('cta', 0.4), brand: at('cta', 2.7) };
 
@@ -64,6 +73,32 @@ export const CT = { line: at('cta', 0.4), brand: at('cta', 2.7) };
 export const CUES = [
   { t: SCENES.hero[0] - 0.05, sfx: 'whoosh', v: 0.9 },
   { t: 6.0, sfx: 'impact', v: 1 },
+  ...GL.looks.flatMap((t) => [{ t, sfx: 'click', v: 0.7 }, { t: t + 0.06, sfx: 'shimmer', v: 0.35 }]),
+  { t: PD.fab, sfx: 'click', v: 0.7 },
+  { t: PD.fab + 0.05, sfx: 'pop', v: 0.4 },
+  { t: PD.item, sfx: 'click', v: 0.75 },
+  { t: PD.open, sfx: 'swish', v: 0.45 },
+  { t: PD.start, sfx: 'click', v: 0.8 },
+  { t: PD.done, sfx: 'success', v: 0.6 },
+  { t: TP.fab, sfx: 'click', v: 0.7 },
+  { t: TP.fab + 0.05, sfx: 'pop', v: 0.4 },
+  { t: TP.item, sfx: 'click', v: 0.75 },
+  { t: TP.open, sfx: 'swish', v: 0.45 },
+  { t: TP.sort, sfx: 'click', v: 0.7 },
+  { t: TP.sort + 0.1, sfx: 'shimmer', v: 0.35 },
+  { t: TP.reels, sfx: 'click', v: 0.7 },
+  { t: TP.reels + 0.1, sfx: 'shimmer', v: 0.35 },
+  { t: CE.fab, sfx: 'click', v: 0.7 },
+  { t: CE.fab + 0.05, sfx: 'pop', v: 0.4 },
+  { t: CE.item, sfx: 'click', v: 0.75 },
+  { t: CE.open, sfx: 'swish', v: 0.45 },
+  { t: CE.save, sfx: 'click', v: 0.8 },
+  { t: CE.save + 0.15, sfx: 'success', v: 0.55 },
+  { t: CE.page, sfx: 'swish', v: 0.45 },
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ t: FE.mute + i * 0.08, sfx: 'tick', v: 0.22 })),
+  { t: VI.pip, sfx: 'click', v: 0.6 },
+  { t: VI.pip + 0.1, sfx: 'swish', v: 0.45 },
+  ...[0, 1, 2, 3, 4].map((i) => ({ t: SE.find + i * 0.07, sfx: 'tick', v: 0.22 })),
   { t: DL.hover + 0.05, sfx: 'tick', v: 0.35 },
   { t: DL.click1, sfx: 'click', v: 0.8 },
   { t: DL.panel, sfx: 'success', v: 0.55 },
@@ -125,5 +160,5 @@ export const CUES = [
   { t: SCENES.cta[0] - 0.1, sfx: 'whoosh', v: 0.7 },
   { t: CT.brand, sfx: 'impact', v: 0.85 },
   // transitions between feature scenes
-  ...['download', 'sound', 'avatar', 'story', 'follow', 'unfollowers', 'feed', 'video', 'focus', 'privacy', 'messages', 'extras', 'settings', 'local'].map((k) => ({ t: SCENES[k][0] - 0.12, sfx: 'swish', v: 0.32 })),
+  ...['glass', 'download', 'sound', 'profileDl', 'avatar', 'story', 'follow', 'topPosts', 'unfollowers', 'feed', 'video', 'focus', 'privacy', 'messages', 'chatExport', 'extras', 'settings', 'local'].map((k) => ({ t: SCENES[k][0] - 0.12, sfx: 'swish', v: 0.32 })),
 ].sort((a, b) => a.t - b.t);

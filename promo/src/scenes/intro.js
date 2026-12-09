@@ -5,7 +5,7 @@ import { browserWindow, navRail, storiesTray, post, sidebar, PEOPLE } from '../i
 import { lake, city, cafe, toUrl } from '../art.js';
 
 /** A full Instagram home feed in a browser window (also reused by the feed scene). */
-export function homeFeed({ w, h: height, sponsoredFirst = true }) {
+export function homeFeed({ w, h: height, sponsoredFirst = true, giveaway = false }) {
   const win = browserWindow({ w, h: height, url: 'instagram.com' });
   const P = PEOPLE;
   const posts = {
@@ -13,9 +13,11 @@ export function homeFeed({ w, h: height, sponsoredFirst = true }) {
     suggested: post({ who: P.fern, media: lake({ seed: 4, sky: ['#14324a', '#3d7a8c', '#b9d6c8', '#f3e6c2'] }), suggested: true, likes: '8,930', caption: 'Fog season is here.', comments: 112 }),
     nora: post({ who: P.nora, media: lake({ seed: 7 }), dots: 4, likes: '2,481', caption: 'Blue hour above the lake.' }),
     luca: post({ who: P.luca, media: city(), ratio: 0.8, ago: '5h', likes: '934', caption: 'Lisbon after dark.' }),
+    // only the feed scene shows it: the post its mute word hides
+    giveaway: giveaway ? post({ who: P.kalma, media: cafe(), ratio: 0.8, ago: '3h', likes: '3,117', caption: 'GIVEAWAY! Tag 3 friends to win a year of coffee.' }) : null,
   };
   const tray = storiesTray([P.nora, P.luca, P.kalma, P.juno, P.dunes, P.fern, P.ivo, P.mara]);
-  const feed = h('div', { class: 'ig-feed' }, tray, ...(sponsoredFirst ? [posts.sponsored, posts.suggested, posts.nora, posts.luca] : [posts.nora, posts.sponsored, posts.luca, posts.suggested]));
+  const feed = h('div', { class: 'ig-feed' }, tray, ...(sponsoredFirst ? [posts.sponsored, posts.suggested, posts.giveaway, posts.nora, posts.luca] : [posts.nora, posts.sponsored, posts.luca, posts.suggested]));
   const side = sidebar([P.ivo, P.mara, P.dunes, P.juno, P.kalma]);
   const rail = navRail();
   const ig = h('div', { class: 'ig' }, rail, h('div', { class: 'ig-main' }, feed, side));

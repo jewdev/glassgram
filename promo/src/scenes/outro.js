@@ -83,7 +83,8 @@ export function cta() {
   const meta = h('div', { class: 'abs', style: { left: '0', right: '0', top: '568px', textAlign: 'center', font: '500 32px/1 var(--text)', color: 'var(--ink-2)', letterSpacing: '0.01em' } }, 'The tools Instagram’s website leaves out.');
   const url = h('div', { class: 'abs', style: { left: '0', right: '0', top: '650px', display: 'flex', justifyContent: 'center' } }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '14px', height: '68px', padding: '0 30px 0 24px', borderRadius: '999px', background: 'rgb(255 255 255 / 0.08)', boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 50px -20px rgb(0 0 0 / 0.8)', font: '600 32px/1 var(--text)', color: 'var(--ink)' }, html: `${GH.replace(/22/g, '30')}github.com/jewdev/glassgram` }));
   const disc = h('div', { class: 'abs', style: { left: '0', right: '0', top: '1000px', textAlign: 'center', font: '400 19px/1.4 var(--text)', color: 'var(--ink-3)' } }, 'Unofficial. Not affiliated with, endorsed by, or sponsored by Instagram or Meta. Instagram is a trademark of Meta Platforms, Inc.');
-  root.append(glow, logo, line.el, brand, meta, url, disc);
+  const browsers = h('div', { class: 'abs', style: { left: '0', right: '0', top: '752px', textAlign: 'center', font: '500 24px/1 var(--text)', color: 'var(--ink-3)' } }, 'Chrome, Edge and Brave 111+ · Firefox 128+');
+  root.append(glow, logo, line.el, brand, meta, url, browsers, disc);
 
   return {
     root,
@@ -99,6 +100,8 @@ export function cta() {
       style(meta, { opacity: String(mp), transform: `translateY(${(1 - mp) * 20 + 40}px)` });
       const up = prog(t, CT.brand + 0.75, CT.brand + 1.35, ease.outQuart);
       style(url, { opacity: String(up), transform: `translateY(${(1 - up) * 20 + 40}px)` });
+      const bp2 = prog(t, CT.brand + 0.95, CT.brand + 1.55, ease.outQuart);
+      style(browsers, { opacity: String(bp2), transform: `translateY(${(1 - bp2) * 20 + 40}px)` });
       vis(disc, prog(t, CT.brand + 1.2, CT.brand + 1.9));
     },
   };

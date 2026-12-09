@@ -1,10 +1,10 @@
 import { h, prog, ease, kf, lerp, style, vis, clamp, pointIn } from '../lib.js';
-import { SCENES, UF, MS, XT } from '../timeline.js';
-import { caption, cursor, ggIcon, ggLayer } from '../kit.js';
+import { SCENES, UF, MS, XT, PD, TP, CE } from '../timeline.js';
+import { caption, chips, cursor, ggIcon, ggLayer } from '../kit.js';
 import { browserWindow, navRail, avatarEl, igIcon, PEOPLE } from '../ig.js';
-import { avatar, toUrl, dunes, lake } from '../art.js';
+import { avatar, toUrl, dunes, lake, city, forest, cafe, ocean } from '../art.js';
 import { WIN, toastEl, profilePage } from './media.js';
-import { extFrame } from './controls.js';
+import { extFrame, POPUP_W } from './controls.js';
 
 const P = PEOPLE;
 
@@ -289,8 +289,8 @@ export function messages() {
   layer.append(um.root);
 
   // the real toolbar popup, under the Glassgram icon
-  const pop = extFrame('msgpopup', '/src/popup/index.html', 384, 620);
-  const popWrap = h('div', { class: 'abs', style: { width: '384px', height: '620px', borderRadius: '12px', overflow: 'hidden', background: '#080a12', zIndex: '45', boxShadow: '0 30px 70px -10px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.1)' } }, pop.iframe);
+  const pop = extFrame('msgpopup', '/src/popup/index.html', POPUP_W, 620);
+  const popWrap = h('div', { class: 'abs', style: { width: `${POPUP_W}px`, height: '620px', borderRadius: '12px', overflow: 'hidden', background: '#080a12', zIndex: '45', boxShadow: '0 30px 70px -10px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.1)' } }, pop.iframe);
   pop.iframe.style.position = 'static';
   win.el.append(popWrap);
   const cur = cursor(win.el);
@@ -323,7 +323,7 @@ export function messages() {
       // popup → "Unsent messages"
       const gr = pointIn(ggIconEl, win.el, 0.5, 1);
       const pp = Math.min(prog(t, MS.popup, MS.popup + 0.25, ease.outQuart), 1 - prog(t, MS.click + 0.1, MS.click + 0.25));
-      style(popWrap, { left: `${gr.x - 384 + 40}px`, top: `${gr.y + 8}px`, opacity: String(pp), transform: `translateY(${(1 - pp) * -10}px) scale(${lerp(0.96, 1, pp)})`, transformOrigin: '90% 0', visibility: pp ? 'visible' : 'hidden' });
+      style(popWrap, { left: `${gr.x - POPUP_W + 40}px`, top: `${gr.y + 8}px`, opacity: String(pp), transform: `translateY(${(1 - pp) * -10}px) scale(${lerp(0.96, 1, pp)})`, transformOrigin: '90% 0', visibility: pp ? 'visible' : 'hidden' });
       const pdoc = pop.doc();
       if (pdoc) {
         pdoc.documentElement.style.background = '#080a12';
@@ -446,6 +446,325 @@ export function extras() {
         const k0 = F[5] - 1.2 + i * 0.35;
         const p = clamp(1 - Math.abs(t - k0) / 0.2);
         r.querySelectorAll('kbd').forEach((k) => style(k, { transform: `translateY(${p * 2}px)`, boxShadow: `0 ${3 - p * 2}px 0 #0b0c12, inset 0 1px 0 rgb(255 255 255 / 0.12)`, background: p > 0.3 ? '#3a3d52' : '' }));
+      });
+    },
+  };
+}
+
+// ======================= Glassgram tools button (profile-tools.ts) =======================
+/** The floating tools button and its menu, same markup as profileTools.start(); `items` are [icon, label]. */
+function toolsFab(layer, items) {
+  const rows = items.map(([icon, label]) => h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', html: `${ggIcon(icon, 16)}<span>${label}</span>` }));
+  const menu = h('div', { class: 'ige-fab__menu', role: 'menu' }, ...rows);
+  const btn = h('button', { class: 'ige-fab__btn', type: 'button', title: 'Glassgram tools', html: ggIcon('spark', 20) });
+  const root = h('div', { class: 'ige-fab is-visible' }, menu, btn);
+  layer.append(root);
+  return {
+    rows,
+    btn,
+    /** Open from `t0` (the click) to `t1` (the item click), on the video clock. */
+    update(t, t0, t1, pick) {
+      const p = Math.min(prog(t, t0, t0 + 0.2, ease.outQuart), 1 - prog(t, t1 + 0.08, t1 + 0.22));
+      root.classList.toggle('is-open', t >= t0 && t < t1 + 0.22);
+      style(menu, { opacity: String(p), visibility: p > 0.001 ? 'visible' : 'hidden', transform: `translateY(${(1 - p) * 8}px) scale(${lerp(0.95, 1, p)})` });
+      btn.style.transform = `rotate(${45 * prog(t, t0, t0 + 0.2, ease.out) * (1 - prog(t, t1 + 0.08, t1 + 0.22))}deg) scale(${1 - 0.08 * clamp(1 - Math.abs(t - t0) / 0.1)})`;
+      rows.forEach((r, i) => (r.style.background = i === pick && t > t1 - 0.35 && t < t1 + 0.15 ? 'var(--ige-hover)' : ''));
+    },
+  };
+}
+
+/** A profile page in the feature-scene window, with Glassgram's layer over it. */
+function profileWindow(person, left, opts) {
+  const win = browserWindow({ ...WIN, url: `instagram.com/${person.user}/` });
+  style(win.el, { left: `${left}px`, top: `${WIN.top}px` });
+  const prof = profilePage(person, opts);
+  win.view.append(prof.ig);
+  const layer = ggLayer(win.view);
+  return { win, prof, layer };
+}
+
+// ======================= Stories & highlights download =======================
+export function profileDl() {
+  const [start, end] = SCENES.profileDl;
+  const root = h('div');
+  const cap = caption({ eyebrow: 'Downloads', icon: 'download', title: ['Stories and', '*highlights.'], sub: 'Save a profile’s current stories and its highlights from the tools button: as a ZIP, separate files or a CSV list. Nothing is marked as seen. Needs Bulk download, off by default.', x: 130, y: 300, width: 520 });
+  const { win, prof, layer } = profileWindow(P.nora, WIN.left, { bio: ['Landscapes, mostly at the edges of the day.', 'Alps · Norway · Iceland'] });
+  const fab = toolsFab(layer, [['grid', 'Download all posts'], ['downloadAll', 'Download stories &amp; highlights'], ['grid', 'Top posts']]);
+
+  // openStoriesDownload() → openBulk() in bulk-download.ts (stories: no count, no ranking)
+  const m = modal(`Download stories · @${P.nora.user}`, 460);
+  const check = (label) => h('label', { class: 'ige-check' }, h('input', { type: 'checkbox', checked: true }), h('span', {}, label));
+  const mode = h('select', { class: 'ige-input', 'aria-label': 'Save as' }, h('option', { value: 'zip' }, 'One ZIP file'), h('option', { value: 'folder' }, 'Separate files'), h('option', { value: 'csv' }, 'List only (CSV, no media)'));
+  const fill = h('div', { class: 'ige-progress__fill' });
+  const progress = h('div', { class: 'ige-progress' }, fill);
+  const status = h('p', { class: 'ige-muted' });
+  m.body.append(
+    h('p', {}, 'Current stories and 4 highlights. Nothing is marked as seen.'),
+    h('div', { class: 'ige-form' }, check('Photos'), check('Videos & reels'), check('All items of carousels (not just the cover)'), h('label', { class: 'ige-field' }, h('span', {}, 'Save as'), mode)),
+    h('p', { class: 'ige-warn' }, 'Requests are spaced 1.5–3.5s apart to avoid rate limits. Long lists take a while.'),
+    progress,
+    status,
+  );
+  const closeBtn = h('button', { class: 'ige-btn ige-btn--ghost', type: 'button' }, 'Close');
+  const startBtn = h('button', { class: 'ige-btn ige-btn--primary', type: 'button' }, 'Start');
+  m.footer.append(closeBtn, startBtn);
+  layer.append(m.root);
+  const toasts = toastEl(layer);
+  const kinds = chips(['Stories', 'Highlights', 'ZIP', 'Files', 'CSV']);
+  cap.el.append(kinds.el);
+  const cur = cursor(win.view);
+  root.append(cap.el, win.el);
+  const REELS = 5; // the current stories + 4 highlights, one request each
+  const FILES = 23;
+
+  return {
+    root,
+    update(t) {
+      cap.update(t, start + 0.2);
+      kinds.update(t, PD.done + 0.1);
+      fab.update(t, PD.fab, PD.item, 1);
+      showModal(m, t, PD.open);
+      const running = t >= PD.start;
+      startBtn.disabled = running;
+      closeBtn.textContent = running ? 'Cancel' : 'Close';
+      m.body.querySelectorAll('input, select').forEach((el) => (el.disabled = running));
+      progress.hidden = !running;
+      let done = 0;
+      if (!running) status.textContent = '';
+      else if (t < PD.zip) {
+        const n = Math.min(REELS, 1 + Math.floor((t - PD.start) / ((PD.zip - PD.start) / REELS)));
+        status.textContent = `Found ${n * 4 + (n > 2 ? 3 : 0)} stories…`;
+        done = 0;
+      } else if (t < PD.done) {
+        done = Math.round(FILES * prog(t, PD.zip, PD.done, ease.linear));
+        status.textContent = done ? `Zipping ${done} / ${FILES} files…` : `Downloading & zipping ${FILES} files… keep this tab open.`;
+      } else {
+        done = FILES;
+        status.textContent = `Done — ZIP with ${FILES} files saved.`;
+      }
+      fill.style.transform = `scaleX(${done / FILES})`;
+      startBtn.style.filter = Math.abs(t - PD.start) < 0.18 ? 'brightness(1.2)' : '';
+      toasts.update(t, [[PD.done, end + 1, 'Bulk download finished', 'success']]);
+
+      const at = (el, fx = 0.5, fy = 0.55) => () => pointIn(el, win.view, fx, fy);
+      cur.update(t, {
+        path: [
+          [start + 0.3, { x: 700, y: 520 }],
+          [PD.fab - 0.12, at(fab.btn)],
+          [PD.fab + 0.2, at(fab.btn)],
+          [PD.item - 0.1, at(fab.rows[1], 0.4)],
+          [PD.item + 0.15, at(fab.rows[1], 0.4)],
+          [PD.start - 0.12, at(startBtn)],
+          [end + 0.5, at(startBtn, 0.5, 1.6)],
+        ],
+        clicks: [PD.fab, PD.item, PD.start],
+        shapes: [[0, 'hand']],
+        show: [start + 0.3, end + 1],
+      });
+      const z = kf(t, [[start, 1], [PD.open, 1.0], [PD.open + 0.6, 1.1], [end + 0.5, 1.13, ease.linear]]);
+      const origin = '550px 420px';
+      style(prof.ig, { transformOrigin: origin, transform: `scale(${z})` });
+      style(layer, { transformOrigin: origin, transform: `scale(${z})` });
+    },
+  };
+}
+
+// ======================= Top posts =======================
+/** Posts and reels the profile loaded: [art, likes, comments, views]. Views only exist for reels. */
+const TOP = [
+  [() => lake({ seed: 7, w: 300, h: 400 }), 2481, 96],
+  [() => dunes({ w: 300, h: 400 }), 18200, 412],
+  [() => forest({ w: 300, h: 400 }), 934, 31],
+  [() => city({ w: 300, h: 400, seed: 9 }), 7310, 904],
+  [() => lake({ seed: 21, w: 300, h: 400, sky: ['#0f2a4a', '#3c6e9a', '#9cc9d9', '#f5e6c8'] }), 41600, 1288],
+  [() => cafe({ w: 300, h: 400 }), 5120, 2210],
+  [() => dunes({ w: 300, h: 400, seed: 6 }), 3007, 77],
+  [() => forest({ w: 300, h: 400, seed: 3 }), 12450, 168],
+];
+const REELS = [
+  [() => ocean({ w: 300, h: 400, t: 1 }), 9800, 340, 412000],
+  [() => dunes({ w: 300, h: 400, seed: 11 }), 22100, 610, 1300000],
+  [() => ocean({ w: 300, h: 400, t: 4 }), 3100, 88, 96400],
+  [() => forest({ w: 300, h: 400, seed: 12 }), 15200, 270, 688000],
+  [() => city({ w: 300, h: 400, seed: 4 }), 6400, 1450, 251000],
+  [() => lake({ seed: 40, w: 300, h: 400 }), 1800, 25, 48900],
+  [() => cafe({ w: 300, h: 400 }), 12900, 980, 905000],
+  [() => dunes({ w: 300, h: 400, seed: 2 }), 4700, 130, 133000],
+];
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+export function topPosts() {
+  const [start, end] = SCENES.topPosts;
+  const root = h('div');
+  const cap = caption({ eyebrow: 'Profiles', icon: 'tools', title: ['Their best', '*posts first.'], sub: 'Sort the posts or reels a profile already loaded by likes, comments or views, with no extra requests. Off by default.', x: 1290, y: 300, width: 520 });
+  const { win, prof, layer } = profileWindow(P.dunes, 110, { bio: ['Sand, wind and long shadows.'] });
+  const fab = toolsFab(layer, [['grid', 'Download all posts'], ['downloadAll', 'Download stories &amp; highlights'], ['grid', 'Top posts']]);
+
+  // openTopPosts() in top-posts.ts
+  const m = modal(`Top posts · @${P.dunes.user}`, 820);
+  const kind = h('select', { class: 'ige-input', 'aria-label': 'Show' }, h('option', { value: 'posts' }, 'Posts'), h('option', { value: 'reels' }, 'Reels'));
+  const sort = h('select', { class: 'ige-input', 'aria-label': 'Sort by' }, h('option', { value: 'likes' }, 'Most liked'), h('option', { value: 'comments' }, 'Most commented'), h('option', { value: 'views' }, 'Most viewed'));
+  const count = h('input', { class: 'ige-input', type: 'number', value: '48', 'aria-label': 'How many more to load' });
+  const more = h('button', { class: 'ige-btn', type: 'button' }, 'Load more');
+  const status = h('p', { class: 'ige-muted' });
+  const grid = h('div', { class: 'ige-top__grid', style: { gridTemplateColumns: 'repeat(4, 1fr)', overflow: 'hidden', maxHeight: 'none' } });
+  const field = (label, el) => h('label', { class: 'ige-field' }, h('span', {}, label), el);
+  m.body.append(h('div', { class: 'ige-top__bar' }, field('Show', kind), field('Sort by', sort), field('More', count), more), status, grid);
+  layer.append(m.root);
+  const tiles = (list, reels) =>
+    list.map(([art, likes, comments, views]) =>
+      h('a', { class: 'ige-top__tile' }, h('img', { src: toUrl(art()), alt: '' }), h('span', { class: 'ige-top__stats' }, ...[reels && [views, 'views'], [likes, 'likes'], [comments, 'comments']].filter(Boolean).map(([n, l]) => h('span', {}, `${compact.format(n)} ${l}`)))),
+    );
+  const postTiles = tiles(TOP, false);
+  const reelTiles = tiles(REELS, true);
+  const cur = cursor(win.view);
+  root.append(cap.el, win.el);
+  let lastKey = '';
+  let slots = [];
+
+  /** rankPosts(): highest first by the chosen count. */
+  const order = (list, by) => list.map((x, i) => i).sort((a, b) => list[b][by] - list[a][by]);
+
+  return {
+    root,
+    update(t) {
+      cap.update(t, start + 0.2);
+      fab.update(t, TP.fab, TP.item, 2);
+      showModal(m, t, TP.open);
+      const reels = t >= TP.reels;
+      const by = reels ? 3 : t >= TP.sort ? 2 : 1;
+      kind.value = reels ? 'reels' : 'posts';
+      sort.value = ['', 'likes', 'comments', 'views'][by];
+      sort.querySelector('option[value="views"]').disabled = !reels;
+      const list = reels ? REELS : TOP;
+      status.textContent = `The ${list.length} ${kind.value} loaded so far, sorted. Scroll the profile or press Load more for older ones.`;
+      const els = reels ? reelTiles : postTiles;
+      const key = `${reels}`;
+      if (key !== lastKey) {
+        grid.replaceChildren(...els);
+        lastKey = key;
+        slots = [];
+      }
+      // FLIP: each tile glides from its place in the previous order to its place in the new one
+      const prev = order(list, reels ? 3 : t >= TP.sort ? 1 : 1);
+      const now = order(list, by);
+      if (!slots.length) slots = els.map((el) => ({ x: el.offsetLeft, y: el.offsetTop }));
+      const change = reels ? null : TP.sort;
+      const p = change ? prog(t, change + 0.05, change + 0.55, ease.inOutQuint) : 1;
+      els.forEach((el, i) => {
+        const from = slots[prev.indexOf(i)];
+        const to = slots[now.indexOf(i)];
+        const x = lerp(from.x, to.x, p) - el.offsetLeft;
+        const y = lerp(from.y, to.y, p) - el.offsetTop;
+        const rise = prog(t, (reels ? TP.reels : TP.open) + 0.1 + i * 0.03, (reels ? TP.reels : TP.open) + 0.4 + i * 0.03, ease.outQuart);
+        style(el, { transform: `translate(${x}px, ${y + (1 - rise) * 12}px)`, opacity: String(rise), zIndex: p > 0 && p < 1 ? String(10 - now.indexOf(i)) : '' });
+      });
+      [sort, kind].forEach((el, i) => (el.style.boxShadow = Math.abs(t - [TP.sort, TP.reels][i]) < 0.25 ? '0 0 0 2px rgb(157 156 255 / 0.7)' : ''));
+
+      const at = (el, fx = 0.5, fy = 0.55) => () => pointIn(el, win.view, fx, fy);
+      cur.update(t, {
+        path: [
+          [start + 0.3, { x: 600, y: 500 }],
+          [TP.fab - 0.12, at(fab.btn)],
+          [TP.fab + 0.2, at(fab.btn)],
+          [TP.item - 0.1, at(fab.rows[2], 0.4)],
+          [TP.item + 0.15, at(fab.rows[2], 0.4)],
+          [TP.sort - 0.12, at(sort)],
+          [TP.sort + 0.4, at(sort)],
+          [TP.reels - 0.12, at(kind)],
+          [end + 0.5, at(kind, 0.5, 1.5)],
+        ],
+        clicks: [TP.fab, TP.item, TP.sort, TP.reels],
+        shapes: [[0, 'hand']],
+        show: [start + 0.3, end + 1],
+      });
+    },
+  };
+}
+
+// ======================= Chat export =======================
+export function chatExport() {
+  const [start, end] = SCENES.chatExport;
+  const root = h('div');
+  const cap = caption({ eyebrow: 'Messages', icon: 'message', title: ['Keep a chat', '*as a page.'], sub: 'Export an open chat as a web page, with its photos and videos if you like. Scroll up first to include older messages.', x: 130, y: 300, width: 520 });
+  const win = browserWindow({ ...WIN, url: 'instagram.com/direct/t/18120394857/' });
+  style(win.el, { left: `${WIN.left}px`, top: `${WIN.top}px` });
+  const LINES = [
+    ['are you coming tonight?', true],
+    ['yes!! running a bit late', false],
+    ['no rush 🙂', true],
+    ['save me a seat near the front', false],
+    ['the one by the window?', true],
+    ['perfect, see you there', false],
+  ];
+  const list = h('div', { class: 'ig-chat__list' }, h('div', { class: 'ig-chat__day' }, 'Today 9:38 PM'), ...LINES.map(([text, out]) => bubble(text, out)));
+  list.querySelectorAll('.ig-msg:not(.ig-msg--out)').forEach((b) => b.prepend(avatarEl(P.mara, 28)));
+  const chat = h('div', { class: 'ig-chat' }, h('div', { class: 'ig-chat__head' }, avatarEl(P.mara, 44), h('div', {}, h('b', {}, P.mara.name), h('span', {}, P.mara.user))), list, h('div', { class: 'ig-chat__input', html: `<span>Message…</span>${igIcon('heart', 22)}` }));
+  const threads = [P.mara, P.luca, P.juno].map((p, i) => h('div', { class: `ig-thread${i === 0 ? ' is-on' : ''}` }, avatarEl(p, 52), h('div', {}, h('b', {}, p.name), h('span', {}, ['Active now', 'Sent a reel · 2h', 'see you sunday! · 5h'][i]))));
+  const inbox = h('div', { class: 'ig-inbox' }, h('div', { class: 'ig-inbox__me' }, 'you'), h('div', { class: 'ig-inbox__h' }, h('b', {}, 'Messages'), h('span', {}, 'Requests')), ...threads);
+  win.view.append(h('div', { class: 'ig' }, navRail({ active: 'messages' }), h('div', { class: 'ig-dm' }, inbox, chat)));
+  const layer = ggLayer(win.view);
+  const fab = toolsFab(layer, [['download', 'Export this chat']]);
+
+  // openChatExport() in dm-export.ts
+  const m = modal('Export this chat', 440);
+  const status = h('p', { class: 'ige-muted' });
+  m.body.append(
+    h('p', {}, '214 messages loaded, Oct 2, 2026 to Dec 9, 2026.'),
+    h('p', { class: 'ige-muted' }, 'Only what Instagram has loaded in the chat is saved. To include older messages, scroll up in the chat first, then open this again.'),
+    h('label', { class: 'ige-check' }, h('input', { type: 'checkbox', checked: true }), h('span', {}, 'Save the photos and videos too (12)')),
+    status,
+  );
+  const save = h('button', { class: 'ige-btn ige-btn--primary', type: 'button' }, 'Save');
+  m.footer.append(h('button', { class: 'ige-btn ige-btn--ghost', type: 'button' }, 'Close'), save);
+  layer.append(m.root);
+  const toasts = toastEl(layer);
+
+  // the saved page (chatHtml() in dm-export.ts), opened in a second window
+  const NAME = 'Mara Costa_2026-12-09';
+  const page = browserWindow({ w: 720, h: 560, url: `C:/Users/you/Downloads/Glassgram/DMs/Mara Costa/${NAME}.html`, title: `${P.mara.name}`, favicon: 'gg' });
+  style(page.el, { left: '1000px', top: '330px', zIndex: '50' });
+  const doc = h('div', { style: { position: 'absolute', inset: '0', overflow: 'hidden', background: '#fff', color: '#111', font: '15px/1.45 system-ui, sans-serif' } });
+  const wrap = h('div', { style: { maxWidth: '600px', margin: '20px auto', padding: '0 16px' } }, h('h1', { style: { margin: '0 0 6px', fontSize: '28px' } }, P.mara.name), h('p', { style: { margin: '0 0 10px' } }, '214 messages, saved 12/9/2026, 9:52:10 PM.'));
+  LINES.slice(0, 5).forEach(([text, out], i) => {
+    const when = `Dec 9, 2026, 9:${String(38 + i).padStart(2, '0')} PM`;
+    wrap.append(h('div', { style: { margin: '8px 0', padding: '8px 12px', borderRadius: '12px', background: out ? '#d8e6ff' : '#eee', maxWidth: '80%', marginLeft: out ? 'auto' : '0' } }, h('div', { style: { fontSize: '12px', color: '#555' } }, h('b', {}, out ? 'You' : `@${P.mara.user}`), ` ${when}`), h('p', { style: { margin: '4px 0' } }, text)));
+  });
+  doc.append(wrap);
+  page.view.append(doc);
+  const cur = cursor(win.view);
+  root.append(cap.el, win.el, page.el);
+
+  return {
+    root,
+    update(t) {
+      cap.update(t, start + 0.2);
+      fab.update(t, CE.fab, CE.item, 0);
+      // saved: the panel closes and the page opens in a window of its own
+      showModal(m, t, CE.open, CE.page - 0.15);
+      const saved = t >= CE.save + 0.1;
+      save.disabled = t >= CE.save && !saved;
+      status.textContent = saved ? `Saved to Downloads/…/DMs/Mara Costa/${NAME}.html with 12 files.` : '';
+      save.style.filter = Math.abs(t - CE.save) < 0.18 ? 'brightness(1.2)' : '';
+      toasts.update(t, [[CE.save + 0.15, end + 1, 'Chat saved', 'success']]);
+      const pp = prog(t, CE.page, CE.page + 0.45, ease.outQuart);
+      vis(page.el, pp);
+      page.el.style.transform = `translateY(${(1 - pp) * 40}px) scale(${lerp(0.94, 1, pp)})`;
+
+      const at = (el, fx = 0.5, fy = 0.55) => () => pointIn(el, win.view, fx, fy);
+      cur.update(t, {
+        path: [
+          [start + 0.3, { x: 700, y: 520 }],
+          [CE.fab - 0.12, at(fab.btn)],
+          [CE.fab + 0.2, at(fab.btn)],
+          [CE.item - 0.1, at(fab.rows[0], 0.4)],
+          [CE.item + 0.15, at(fab.rows[0], 0.4)],
+          [CE.save - 0.12, at(save)],
+          [end + 0.5, at(save, 0.5, 1.6)],
+        ],
+        clicks: [CE.fab, CE.item, CE.save],
+        shapes: [[0, 'hand']],
+        show: [start + 0.3, end + 1],
       });
     },
   };
