@@ -6,8 +6,12 @@ vi.mock('../src/content/core/download', () => ({ inRootFolder: (p: string) => p 
 vi.mock('../src/content/core/observer', () => ({ onDomChange: () => () => {} }));
 vi.mock('../src/content/core/state', () => ({ getSettings: () => settings }));
 vi.mock('../src/content/core/bridge', () => ({ bridgeSafe: async () => '1002', onFound: () => () => {}, onPage: () => () => {}, requestScan: () => {} }));
-vi.mock('../src/content/ui/dom', () => ({ h: () => ({}), icon: () => '', shadowHost: () => ({}) }));
-vi.mock('../src/content/ui/modal', () => ({ openModal: () => ({}) }));
+// Elements as plain records, so a test can find a button by its text and click it.
+type El = { attrs: Record<string, any>; kids: unknown[]; append: () => void; replaceChildren: () => void };
+const el = (attrs: Record<string, any> = {}, kids: unknown[] = []): El => ({ attrs, kids, append() {}, replaceChildren() {} });
+const footer: El[] = [];
+vi.mock('../src/content/ui/dom', () => ({ h: (_tag: string, attrs: Record<string, any>, ...kids: unknown[]) => el(attrs, kids), icon: () => '', shadowHost: () => ({}) }));
+vi.mock('../src/content/ui/modal', () => ({ openModal: () => ({ body: el(), footer: { append: (...els: El[]) => footer.push(...els) } }) }));
 vi.mock('../src/content/ui/toast', () => ({ toast: () => {} }));
 
 let settings: Record<string, unknown> = {};
@@ -21,6 +25,7 @@ beforeEach(() => {
   for (const k of Object.keys(store)) delete store[k];
   set.mockClear();
   sendMessage.mockClear();
+  footer.length = 0;
   settings = { 'dm.keepFor': '30' };
   vi.stubGlobal('window', globalThis);
   vi.stubGlobal('document', { querySelectorAll: () => [] });
@@ -117,6 +122,17 @@ describe('dm-archive handle', () => {
     const { handle } = await import('../src/content/features/dm-archive');
     await settle(handle([{ type: 'message', message: photo('p') }, { type: 'unsend', id: 'p', thread: 't1' }]));
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("clears only the open chat's unsent messages from its own list", async () => {
+    store['ige.dm.u.a'] = { ...msg('a'), thread: 't1', unsentAt: 1 };
+    store['ige.dm.u.b'] = { ...msg('b'), thread: 't2', unsentAt: 2 };
+    const { openUnsentMessages } = await import('../src/content/features/dm-archive');
+    await settle(openUnsentMessages('t1'));
+    const clear = footer.find((b) => b.kids.includes('Clear this chat'));
+    expect(clear).toBeDefined();
+    await settle(clear!.attrs.onClick());
+    expect(Object.keys(store).filter((k) => k.startsWith('ige.dm.u.'))).toEqual(['ige.dm.u.b']);
   });
 
   it('keeps the biggest of the size variants of one file', async () => {

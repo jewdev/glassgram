@@ -25,6 +25,9 @@ export function chatHeaderButtons(): HTMLElement | null {
   return null;
 }
 
+/** How long a chat may take to show its header before Export falls back to the floating button. */
+const FALLBACK_DELAY = 2000;
+
 /** Styled like Instagram's own header icons: 40px hit area around a 24px icon. */
 export const HEADER_BTN_CSS =
   ':host { display: flex; flex: none; } button { display: flex; padding: 8px; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; } button:hover { opacity: 0.6; } button:focus-visible { outline: 2px solid #0095f6; }';
@@ -55,13 +58,16 @@ export const profileTools: Feature = {
     // `order` keeps our buttons in one place whichever is added first: Unsent (-2), Export (-1), then Instagram's.
     const exportHost = shadowHost('div', exportBtn, `${HEADER_BTN_CSS} :host { order: -1; }`);
     let inChat = false;
+    let chatSince = 0;
+    let fallbackTimer = 0;
     const placeExport = () => {
       if (!inChat) return exportHost.remove();
       if (exportHost.isConnected) return;
       const row = chatHeaderButtons();
       if (row) row.prepend(exportHost);
       // Header not found (Instagram changed it): fall back to the floating button above the message box.
-      root.classList.toggle('is-visible', !row);
+      // Not while the chat is still loading, or it flashes before the header shows up.
+      root.classList.toggle('is-visible', !row && performance.now() - chatSince >= FALLBACK_DELAY);
     };
     const offDom = onDomChange(placeExport);
 
@@ -76,6 +82,9 @@ export const profileTools: Feature = {
       if (inChat) {
         menu.replaceChildren(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openChatExport()), html: `${icon(ICONS.download, 16)}<span>Export this chat</span>` }));
         root.classList.add('is-chat');
+        chatSince = performance.now();
+        clearTimeout(fallbackTimer);
+        fallbackTimer = window.setTimeout(placeExport, FALLBACK_DELAY); // in case the page goes quiet before then
         placeExport();
         return;
       }
@@ -113,6 +122,7 @@ export const profileTools: Feature = {
       refresh = undefined;
       off();
       offDom();
+      clearTimeout(fallbackTimer);
       document.removeEventListener('click', onDocClick);
       root.remove();
       exportHost.remove();
