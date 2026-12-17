@@ -145,6 +145,7 @@ describe('findThread', () => {
   it("finds the chat's messages by the id in its link, with their senders", () => {
     const t = findThread(chat, '1002')!;
     expect(t.title).toBe('Friend');
+    expect(findThread(chat, '555')?.key).toBe('1002'); // and the link's id from the messages' id
     expect(t.messages).toHaveLength(1);
     expect(t.messages[0]).toMatchObject({ message_id: 'mid.a', text_body: 'hi', sender: { igid: '42', user_dict: { username: 'friend' } } });
   });

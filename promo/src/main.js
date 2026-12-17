@@ -5,9 +5,9 @@ import { loadGlassgramAssets } from './kit.js';
 import { problem, hero } from './scenes/intro.js';
 import { download, sound, avatarScene, story, follow } from './scenes/media.js';
 import { focus } from './scenes/focus.js';
-import { feed, video, privacy, settings } from './scenes/controls.js';
+import { feed, video, privacy, settings, glass } from './scenes/controls.js';
 import { local, cta } from './scenes/outro.js';
-import { unfollowers, messages, extras } from './scenes/account.js';
+import { unfollowers, messages, extras, profileDl, topPosts, chatExport } from './scenes/account.js';
 
 await loadGlassgramAssets();
 const stage = document.getElementById('stage');
@@ -25,7 +25,7 @@ function updateBg(t) {
 }
 
 // ---------------- scenes ----------------
-const makers = { problem, hero, download, sound, avatar: avatarScene, story, follow, unfollowers, feed, video, focus, privacy, messages, extras, settings, local, cta };
+const makers = { problem, hero, glass, download, sound, profileDl, avatar: avatarScene, story, follow, topPosts, unfollowers, feed, video, focus, privacy, messages, chatExport, extras, settings, local, cta };
 const scenes = Object.entries(makers).map(([key, make]) => {
   const s = make();
   s.key = key;

@@ -122,6 +122,7 @@ export function icon(svgPath: string, size = 18): string {
 }
 
 export const ICONS = {
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   downloadAll: '<path d="M12 2v9"/><path d="m8 7 4 4 4-4"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 17.5h.01M11 17.5h.01"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',
@@ -156,4 +157,16 @@ export function iconButton(name: keyof typeof ICONS, title: string, onClick: (e:
       onClick(e);
     },
   });
+}
+
+/** An icon button that copies something and shows a check mark for a moment once it worked. */
+export function copyButton(name: keyof typeof ICONS, title: string, copy: () => Promise<unknown>): HTMLButtonElement {
+  let timer: number | undefined;
+  const btn = iconButton(name, title, async () => {
+    if ((await copy()) !== true) return;
+    btn.innerHTML = icon(ICONS.check);
+    clearTimeout(timer);
+    timer = window.setTimeout(() => (btn.innerHTML = icon(ICONS[name])), 1500);
+  });
+  return btn;
 }

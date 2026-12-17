@@ -3,7 +3,7 @@ import { extrasCount } from '../core/story-extras';
 import { onHover, type Hovered } from '../core/hover';
 import { contextFor, resolveTarget, type MediaContext } from '../core/resolve';
 import { getSettings } from '../core/state';
-import { h, icon, iconButton, ICONS, uiLayer } from '../ui/dom';
+import { copyButton, h, icon, iconButton, ICONS, uiLayer } from '../ui/dom';
 import type { Feature } from './types';
 
 /** Space taken by a story's progress bars and header row, so the toolbar clears them. */
@@ -27,7 +27,7 @@ function buttonsFor(ctx: MediaContext, openPicker: OpenPicker): Buttons | null {
       btns: [
         iconButton('zoom', 'View HD profile picture', () => zoomAvatar(ctx.username)),
         iconButton('download', 'Download HD profile picture', () => downloadAvatar(ctx.username)),
-        iconButton('link', 'Copy HD image URL', () => copyAvatarUrl(ctx.username)),
+        copyButton('link', 'Copy HD image URL', () => copyAvatarUrl(ctx.username)),
       ],
     };
   }
@@ -52,8 +52,8 @@ function buttonsFor(ctx: MediaContext, openPicker: OpenPicker): Buttons | null {
     // Leftmost: the bar is right-anchored, so revealing it later grows leftward and the other buttons stay put.
     btns.unshift(all);
   }
-  if (isStory || s['download.copyUrl']) btns.push(iconButton('link', 'Copy media URL', () => copyMediaUrl(ctx)));
-  if (!isStory && s['download.copyCaption']) btns.push(iconButton('caption', 'Copy caption', () => copyCaption(ctx)));
+  if (isStory || s['download.copyUrl']) btns.push(copyButton('link', 'Copy media URL', () => copyMediaUrl(ctx)));
+  if (!isStory && s['download.copyCaption']) btns.push(copyButton('caption', 'Copy caption', () => copyCaption(ctx)));
   if (ctx.el instanceof HTMLImageElement && (isStory || s['download.zoom'])) btns.push(iconButton('zoom', 'View full size', () => zoomMedia(ctx)));
   if (details) btns.unshift(details);
   return { btns, all, details };

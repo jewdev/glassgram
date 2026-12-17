@@ -44,4 +44,6 @@ export interface ResolvedPost {
 export interface DownloadJob {
   url: string;
   filename: string;
+  /** Skip it if a job with the same filename was already taken: two Instagram tabs see the same unsend. */
+  once?: boolean;
 }

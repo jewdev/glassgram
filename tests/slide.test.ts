@@ -65,6 +65,11 @@ describe('slide DM deltas', () => {
     expect(decodeGatewayFrame(frameFor([unsend])).flatMap(collectDmEvents)).toEqual([{ type: 'unsend', thread: '111', id: 'mid.abc' }]);
   });
 
+  it('decodes an edit', () => {
+    const edit = { data: { slide_delta_processor: [{ __typename: 'SlideUQPPEditMessage', message_id: 'mid.abc', text_body: 'new', thread_fbid: '111', slide_edit_history_entry: { timestamp_ms: '1797474801528' } }] } };
+    expect(decodeGatewayFrame(frameFor([edit])).flatMap(collectDmEvents)).toEqual([{ type: 'edit', thread: '111', id: 'mid.abc', text: 'new', at: 1797474801528 }]);
+  });
+
   it('collects media URLs but not profile pictures', () => {
     const msg = structuredClone(newMessage);
     const m = msg.data.slide_delta_processor[0].message as Record<string, any>;

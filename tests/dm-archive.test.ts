@@ -5,24 +5,32 @@ vi.mock('../src/content/core/api', () => ({ myUserId: () => 'me' }));
 vi.mock('../src/content/core/download', () => ({ inRootFolder: (p: string) => p }));
 vi.mock('../src/content/core/observer', () => ({ onDomChange: () => () => {} }));
 vi.mock('../src/content/core/state', () => ({ getSettings: () => settings }));
-vi.mock('../src/content/core/bridge', () => ({ onFound: () => () => {}, onPage: () => () => {}, requestScan: () => {} }));
-vi.mock('../src/content/ui/dom', () => ({ h: () => ({}), icon: () => '', shadowHost: () => ({}) }));
-vi.mock('../src/content/ui/modal', () => ({ openModal: () => ({}) }));
+vi.mock('../src/content/core/bridge', () => ({ bridgeSafe: async () => '1002', onFound: () => () => {}, onPage: () => () => {}, requestScan: () => {} }));
+// Elements as plain records, so a test can find a button by its text and click it.
+type El = { attrs: Record<string, any>; kids: unknown[]; append: () => void; replaceChildren: () => void };
+const el = (attrs: Record<string, any> = {}, kids: unknown[] = []): El => ({ attrs, kids, append() {}, replaceChildren() {} });
+const footer: El[] = [];
+vi.mock('../src/content/ui/dom', () => ({ h: (_tag: string, attrs: Record<string, any>, ...kids: unknown[]) => el(attrs, kids), icon: () => '', shadowHost: () => ({}) }));
+vi.mock('../src/content/ui/modal', () => ({ openModal: () => ({ body: el(), footer: { append: (...els: El[]) => footer.push(...els) } }) }));
 vi.mock('../src/content/ui/toast', () => ({ toast: () => {} }));
 
 let settings: Record<string, unknown> = {};
 const store: Record<string, unknown> = {};
 const set = vi.fn(async (items: Record<string, unknown>) => void Object.assign(store, structuredClone(items)));
+const sendMessage = vi.fn(async (_msg: unknown) => ({ ok: true, count: 1 }));
 
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
   for (const k of Object.keys(store)) delete store[k];
   set.mockClear();
+  sendMessage.mockClear();
+  footer.length = 0;
   settings = { 'dm.keepFor': '30' };
   vi.stubGlobal('window', globalThis);
   vi.stubGlobal('document', { querySelectorAll: () => [] });
   vi.stubGlobal('chrome', {
+    runtime: { sendMessage },
     storage: {
       local: {
         // Slow reads, so two batches overlap while their storage loads are in flight.
@@ -89,5 +97,78 @@ describe('dm-archive handle', () => {
     expect(Object.keys(kept)).toHaveLength(2000);
     expect(kept.new).toBeDefined();
     expect(kept.m0).toBeUndefined(); // the oldest one made room
+  });
+
+  const photo = (id: string): DmMessage => ({
+    ...msg(id, new Date(2026, 9, 5, 12, 30, 45).getTime()),
+    kind: 'IMAGE',
+    username: 'alice',
+    media: ['https://scontent.cdninstagram.com/v/photo.jpg?oh=1', 'https://scontent.cdninstagram.com/v/clip.mp4?oh=2'],
+  });
+
+  it('saves the attachments of an unsent message', async () => {
+    settings = { 'dm.keepFor': '30', 'dm.saveUnsentMedia': true };
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(handle([{ type: 'message', message: photo('xxabc123') }, { type: 'unsend', id: 'xxabc123', thread: 't1' }]));
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const { jobs } = sendMessage.mock.calls[0][0] as { jobs: { url: string; filename: string; once: boolean }[] };
+    expect(jobs.map((j) => j.filename)).toEqual(['DMs/Unsent/alice_2026-10-05_12-30-45_abc123_1.jpg', 'DMs/Unsent/alice_2026-10-05_12-30-45_abc123_2.mp4']);
+    expect(jobs.every((j) => j.once)).toBe(true);
+    expect((store['ige.dm.u.xxabc123'] as { mediaSaved?: boolean }).mediaSaved).toBe(true);
+    expect((store['ige.dm.u.xxabc123'] as { chat?: string }).chat).toBe('1002'); // the link id, looked up at unsend
+  });
+
+  it("doesn't save attachments when that setting is off", async () => {
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(handle([{ type: 'message', message: photo('p') }, { type: 'unsend', id: 'p', thread: 't1' }]));
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps what an edited message said before', async () => {
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(handle([{ type: 'message', message: msg('e') }, { type: 'edit', thread: 't1', id: 'e', text: 'new', at: 5 }]));
+    const kept = (store['ige.dm.t.t1'] as Record<string, { text: string; edits: unknown[] }>).e;
+    expect(kept.text).toBe('new');
+    expect(kept.edits).toEqual([{ text: 'e', at: 5 }]);
+    // Kept on its own key too, so it outlives the chat's recent messages and shows in the list.
+    expect((store['ige.dm.e.e'] as { edits: unknown[] }).edits).toEqual([{ text: 'e', at: 5 }]);
+  });
+
+  it('keeps every earlier text, and lists an edited message once it is unsent', async () => {
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(
+      handle([
+        { type: 'message', message: msg('f') },
+        { type: 'edit', thread: 't1', id: 'f', text: 'two', at: 5 },
+        { type: 'edit', thread: 't1', id: 'f', text: 'three', at: 6 },
+        { type: 'unsend', thread: 't1', id: 'f' },
+      ]),
+    );
+    expect(store['ige.dm.e.f']).toBeUndefined();
+    const un = store['ige.dm.u.f'] as { text: string; edits: unknown[] };
+    expect(un.text).toBe('three');
+    expect(un.edits).toEqual([
+      { text: 'f', at: 5 },
+      { text: 'two', at: 6 },
+    ]);
+  });
+
+  it("clears only the open chat's unsent messages from its own list", async () => {
+    store['ige.dm.u.a'] = { ...msg('a'), thread: 't1', unsentAt: 1 };
+    store['ige.dm.u.b'] = { ...msg('b'), thread: 't2', unsentAt: 2 };
+    const { openUnsentMessages } = await import('../src/content/features/dm-archive');
+    await settle(openUnsentMessages('t1'));
+    const clear = footer.find((b) => b.kids.includes('Clear this chat'));
+    expect(clear).toBeDefined();
+    await settle(clear!.attrs.onClick());
+    expect(Object.keys(store).filter((k) => k.startsWith('ige.dm.u.'))).toEqual(['ige.dm.u.b']);
+  });
+
+  it('keeps the biggest of the size variants of one file', async () => {
+    const { uniqueMediaUrls } = await import('../src/content/features/dm-archive');
+    const small = 'https://scontent.cdninstagram.com/v/photo.jpg?stp=dst-jpg_s150x150_tt6&oh=a';
+    const full = 'https://scontent.cdninstagram.com/v/photo.jpg?oh=b';
+    const clip = 'https://scontent.cdninstagram.com/v/clip.mp4?oh=c';
+    expect(uniqueMediaUrls([small, full, clip])).toEqual([full, clip]);
   });
 });

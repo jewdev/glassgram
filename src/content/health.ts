@@ -208,7 +208,7 @@ function explore(): HealthCheck {
 
 function messages(route: Route): HealthCheck {
   const label = 'Messages';
-  if (route.kind !== 'direct') return check('direct', label, 'fail', 'Instagram opened another page instead of your messages.', ['Voice message download', 'Keep unsent messages']);
+  if (route.kind !== 'direct') return check('direct', label, 'fail', 'Instagram opened another page instead of your messages.', ['Voice message download', 'Keep unsent and edited messages']);
   return check('direct', label, 'ok', "Opened your inbox. The check doesn't open a chat, so nothing is marked as read.");
 }
 

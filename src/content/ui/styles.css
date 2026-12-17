@@ -89,14 +89,14 @@
 }
 
 /* shared glass surface: translucent fill, blur, specular rim */
-.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar {
+.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-volpop, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar {
   -webkit-backdrop-filter: var(--ige-blur);
   backdrop-filter: var(--ige-blur);
   border: 1px solid var(--ige-rim-low);
   box-shadow: inset 0 1px 0 var(--ige-rim), inset 0 -1px 0 var(--ige-rim-low), 0 10px 30px -10px rgb(10 14 30 / 0.45);
 }
 /* Liquid: light caught on every edge, not only the top */
-.ige-layer[data-glass='liquid'] :is(.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar) {
+.ige-layer[data-glass='liquid'] :is(.ige-toolbar, .ige-dlmenu, .ige-vbar, .ige-volpop, .ige-toast, .ige-modal, .ige-fab__menu, .ige-zoom__bar) {
   box-shadow: inset 0 1px 0 var(--ige-rim), inset 1px 0 0 var(--ige-rim-low), inset -1px 0 0 var(--ige-rim-low), inset 0 -1px 0 var(--ige-rim-low), 0 10px 30px -10px rgb(10 14 30 / 0.45);
 }
 .ige-layer > * { pointer-events: auto; }
@@ -197,23 +197,66 @@
   transform: translateY(6px);
   transition: opacity var(--ige-out), transform var(--ige-out), visibility 0s linear 0.12s;
 }
+/* The bar is as wide as the video; on a narrow one, drop the least needed controls instead of spilling out. */
+.ige-vbar { container-type: inline-size; }
+@container (max-width: 380px) { .ige-vbar__time { display: none; } }
+@container (max-width: 300px) { .ige-vbar__loop { display: none; } }
+@container (max-width: 262px) { .ige-vbar__pip { display: none; } }
+@container (max-width: 228px) { .ige-vbar__speed { display: none; } }
 .ige-vbar.is-visible { opacity: 1; visibility: visible; transform: none; transition: opacity var(--ige-in), transform var(--ige-in); }
 .ige-vbar .ige-btn:hover { background: rgb(255 255 255 / 0.16); }
 .ige-vbar .ige-btn.is-active { color: #6cc4ff; }
 .ige-vbar__time { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.9; }
 .ige-vbar__seek { flex: 1; min-width: 40px; }
-.ige-vbar__vol { width: 64px; }
+/* Volume slider: pops up over the volume button, stood on end. */
+.ige-volpop {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 116px;
+  border-radius: 12px;
+  background: var(--ige-glass);
+  color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 6px) scale(0.95);
+  transform-origin: bottom center;
+  transition: opacity var(--ige-out), transform var(--ige-out), visibility 0s linear 0.12s;
+}
+.ige-volpop.is-open { opacity: 1; visibility: visible; transform: translateX(-50%); transition: opacity var(--ige-in), transform var(--ige-in); }
+.ige-vbar__vol { flex: none; width: 92px; transform: rotate(-90deg); }
 .ige-vbar__speed {
   height: 26px;
-  border: 0;
-  border-radius: 7px;
-  padding: 0 4px;
-  background: rgb(255 255 255 / 0.14);
+  min-width: 42px;
+  border: 1px solid var(--ige-rim-low);
+  border-radius: 8px;
+  padding: 0 7px;
+  background: rgb(255 255 255 / 0.12);
   color: #fff;
   font: 600 12px/1 inherit;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background var(--ige-in);
 }
-.ige-vbar__speed option { color: #000; }
+.ige-vbar__speed:hover, .ige-vbar__speed[aria-expanded='true'] { background: rgb(255 255 255 / 0.22); }
+.ige-vbar__speed:focus-visible { outline: 2px solid #6cc4ff; outline-offset: 1px; }
+/* Speed list: the download menu's glass, opening up out of the speed button. */
+.ige-speedmenu {
+  min-width: 76px;
+  gap: 1px;
+  transform: translate(-50%, 6px) scale(0.95);
+  transform-origin: bottom center;
+}
+.ige-speedmenu.is-open { transform: translateX(-50%); }
+.ige-speedmenu .ige-menuitem {
+  justify-content: center;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ige-speedmenu .ige-menuitem[aria-checked='true'] { color: #6cc4ff; background: rgb(108 196 255 / 0.16); }
 .ige-range { accent-color: #fff; height: 4px; cursor: pointer; }
 
 /* ---------- toasts ---------- */
@@ -358,6 +401,11 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
   opacity: 0.85;
 }
 .ige-ghost__link { color: inherit; font-size: 12px; text-decoration: underline; opacity: 0.8; }
+.ige-edited { padding: 0 12px 6px 52px; font: 12px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: inherit; opacity: 0.65; white-space: pre-wrap; word-break: break-word; }
+.ige-edited__was { font-style: italic; }
+.ige-edited__until { opacity: 0.75; }
+.ige-ghost__versions { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; padding-left: 8px; border-left: 2px solid rgb(128 128 128 / 0.4); font-size: 12px; opacity: 0.8; }
+.ige-dmu__versions { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--ige-line); font-size: 13px; }
 .ige-ghost__icon { display: inline-flex; flex: none; color: #e0245e; opacity: 0.9; }
 .ige-dmu { gap: 2px; }
 .ige-dmu__item { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border-radius: 10px; }
@@ -367,6 +415,8 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
 .ige-dmu__head a:hover { text-decoration: underline; }
 .ige-dmu__text { margin: 0; white-space: pre-wrap; word-break: break-word; }
 .ige-dmu__time { font-size: 12px; }
+.ige-dmu__thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ige-dmu__thumb img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--ige-soft); }
 .ige-dmu__hint { margin-right: auto; align-self: center; font-size: 12px; }
 .ige-fs__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; }
 .ige-fs__on { color: var(--ige-accent); font-weight: 600; }
@@ -498,6 +548,8 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
 .ige-fab { position: fixed; right: 24px; bottom: 24px; display: none; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .ige-fab > * { pointer-events: auto; }
 .ige-fab.is-visible { display: flex; }
+/* in a chat, sit above the message box so its sticker and photo buttons stay clickable */
+.ige-fab.is-chat { bottom: 96px; }
 .ige-fab__btn {
   display: grid;
   place-items: center;

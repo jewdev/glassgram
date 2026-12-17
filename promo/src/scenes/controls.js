@@ -1,5 +1,5 @@
 import { h, prog, ease, kf, lerp, style, vis, clamp, pointIn } from '../lib.js';
-import { SCENES, FE, VI, PR, SE } from '../timeline.js';
+import { SCENES, FE, VI, PR, SE, GL } from '../timeline.js';
 import { caption, chips, cursor, ggButton, ggIcon, ggLayer } from '../kit.js';
 import { browserWindow, navRail, avatarEl, igIcon, PEOPLE } from '../ig.js';
 import { ocean, lake } from '../art.js';
@@ -8,54 +8,71 @@ import { homeFeed } from './intro.js';
 const P = PEOPLE;
 window.PROMO_SETTINGS = {
   feed: { 'declutter.ads': false },
+  glass: {},
   privacy: {},
   settings: {},
   popup: {},
 };
 
-// The settings scene shows the one-click update to v1.6.0 as a v1.5.0 install sees it: the real
+// The settings scene shows the one-click update to v2.0.0 as a v1.9.0 install sees it: the real
 // release (notes, assets and digest from GitHub), held in the same storage the background check fills.
-const V160_NOTES = [
+const V200_NOTES = [
   '## New',
-  '- **Unfollowers:** Select accounts and unfollow them',
-  "- **Download:** Save a video's sound as MP3",
-  '- **Unfollowers:** Scan history with who unfollowed you between scans',
-  '- **Popup:** Tile layout, feature icons, and tool buttons that work from any tab',
-  '- Focus mode, reel counter and a health check',
+  "- **Glass:** Three looks for Glassgram's settings page, popup, toolbars and dialogs: **Frosted**, **Liquid** and **Clear**",
+  '- **Top posts:** Sort the posts or reels a profile loaded by likes, comments or views',
+  '- **Messages:** Export an open chat as a web page, optionally with its photos and videos',
+  "- **Download:** Download a profile's current stories and its highlights",
+  '- **Video:** Press `P` for picture in picture',
 ].join('\n');
-const V160 = 'https://github.com/jewdev/glassgram/releases';
-window.PROMO_VERSION = { settings: '1.5.0' };
+const V200 = 'https://github.com/jewdev/glassgram/releases';
+window.PROMO_VERSION = { settings: '1.9.0' };
 window.PROMO_LOCAL = {
   settings: {
     updates: {
       releases: [
         {
-          version: '1.6.0',
-          name: 'v1.6.0',
-          notes: V160_NOTES,
-          url: `${V160}/tag/v1.6.0`,
-          zipUrl: `${V160}/download/v1.6.0/glassgram.zip`,
-          zipSha256: '29cedcba69ad7099440f0ca2885c9ed82a869791a859b446cf13ebf31225e0a8',
-          zipSigUrl: `${V160}/download/v1.6.0/glassgram.zip.sig`,
-          publishedAt: '2026-11-03T01:40:02Z',
+          version: '2.0.0',
+          name: 'v2.0.0',
+          notes: V200_NOTES,
+          url: `${V200}/tag/v2.0.0`,
+          zipUrl: `${V200}/download/v2.0.0/glassgram.zip`,
+          zipSha256: '1e42dc6852348adc1b2c6a411a42403f10ba408625bf10c8efd120af631a8acc',
+          zipSigUrl: `${V200}/download/v2.0.0/glassgram.zip.sig`,
+          publishedAt: '2026-12-07T20:40:38Z',
         },
       ],
       checkedAt: 0,
     },
   },
 };
-// What src/content/health.ts reports on the home feed with the default settings.
-window.PROMO_HEALTH = [
-  ['session', 'Logged in', 'ok', 'Instagram session found.'],
-  ['page', 'Page script', 'ok', 'Connected.'],
-  ['relay', "Instagram's page data", 'ok', 'Found and readable.'],
-  ['media', 'Post data', 'ok', 'Read the media of a post on screen (1 file).'],
-  ['feed', 'Post layout', 'ok', 'Recognized 4 of 4 posts on screen.'],
-  ['profile', 'Profile layout', 'skip', 'Open a profile to check this.'],
-  ['nav', 'Navigation', 'ok', 'Found the Reels and Explore links.'],
-  ['bulk', 'Bulk download', 'skip', 'Bulk download is off.'],
-  ['cooldown', 'Rate limit', 'ok', 'Not rate-limited.'],
-].map(([id, label, status, detail]) => ({ id, label, status, detail }));
+// What src/content/health.ts reports on each page of the full check, with the default settings.
+const checks = (rows) => rows.map(([id, label, status, detail]) => ({ id, label, status, detail }));
+window.PROMO_HEALTH = {
+  home: checks([
+    ['session', 'Logged in', 'ok', 'Instagram session found.'],
+    ['page', 'Page script', 'ok', 'Connected.'],
+    ['relay', "Instagram's page data", 'ok', 'Found and readable.'],
+    ['cooldown', 'Rate limit', 'ok', 'Not rate-limited.'],
+    ['feed', 'Post layout', 'ok', 'Recognized 4 of 4 posts on screen.'],
+    ['media', 'Post data', 'ok', 'Read the media of a post on screen (4 files).'],
+    ['nav', 'Navigation', 'ok', 'Found the Reels and Explore links.'],
+    ['stories', 'Stories tray', 'ok', 'Found the stories at the top of the feed.'],
+    ['sidebar', 'Suggested accounts', 'ok', 'Found the suggested accounts list.'],
+  ]),
+  post: checks([
+    ['feed', 'Post layout', 'ok', 'Found the post on this page.'],
+    ['media', 'Post data', 'ok', 'Read the media of a post on screen (4 files).'],
+    ['comments', 'Comments', 'ok', 'Found 12 comments with their text.'],
+  ]),
+  profile: checks([
+    ['profile', 'Profile layout', 'ok', 'Found the profile header, picture and username.'],
+    ['profile-page', 'Profile lookup', 'ok', "Read the account's id and picture from its profile page."],
+    ['bulk', 'Bulk download', 'skip', 'Bulk download is off.'],
+  ]),
+  reels: checks([['reels', 'Reels player', 'ok', 'Found the reel video.']]),
+  explore: checks([['explore', 'Explore grid', 'ok', 'Found 24 posts in the grid.']]),
+  direct: checks([['direct', 'Messages', 'ok', "Opened your inbox. The check doesn't open a chat, so nothing is marked as read."]]),
+};
 
 /** The built extension page (dist/), running for real inside an iframe with the chrome.* shim. */
 export function extFrame(name, src, w, height) {
@@ -64,9 +81,12 @@ export function extFrame(name, src, w, height) {
   return { iframe, ready, doc: () => iframe.contentDocument };
 }
 
-/** Flip a real settings switch on the video's clock: knob animates via --p, the checkbox changes at the midpoint. */
-function driveSwitch(doc, key, t, t0, from = false) {
-  const input = doc?.getElementById(`set-${key}`);
+/** Width of the real toolbar popup (body width in src/popup/popup.css). */
+export const POPUP_W = 440;
+
+/** Flip a real switch on the video's clock: knob animates via --p, the checkbox changes at the midpoint. `prefix` is `set-` on the settings page, `quick-` in the popup. */
+function driveSwitch(doc, key, t, t0, from = false, prefix = 'set-') {
+  const input = doc?.getElementById(`${prefix}${key}`);
   if (!input) return null;
   const sw = input.parentElement;
   const p = prog(t, t0, t0 + 0.28, ease.out);
@@ -85,12 +105,12 @@ function scrollTo(doc, y) {
   const se = doc?.scrollingElement;
   if (se && Math.abs(se.scrollTop - y) > 0.5) se.scrollTop = y;
 }
-/** Height the page's sticky bar covers at the top (the narrow settings layout pins its nav). */
-const stickyCover = (doc) => {
-  const sb = doc?.querySelector('.sidebar');
-  if (!sb || doc.defaultView.innerWidth > 860) return 12;
-  return parseFloat(doc.defaultView.getComputedStyle(sb).top) + sb.offsetHeight + 14;
-};
+/** Type `text` into a real input on the video's clock: one more letter every `step` seconds from t0. */
+function typeInto(input, text, t, t0, step = 0.08) {
+  if (!input) return;
+  const v = text.slice(0, Math.max(0, Math.min(text.length, Math.floor((t - t0) / step) + 1)) * (t >= t0 ? 1 : 0));
+  if (input.value !== v) input.value = v;
+}
 const secTop = (doc, id) => {
   const el = doc?.getElementById(id);
   return el ? el.getBoundingClientRect().top + doc.scrollingElement.scrollTop : 0;
@@ -101,11 +121,12 @@ export function feed() {
   const [start, end] = SCENES.feed;
   const root = h('div');
   const cap = caption({ eyebrow: 'Feed', icon: 'feed', title: 'Your feed. *Your rules.', x: 110, y: 64, width: 1100, size: 70 });
-  const home = homeFeed({ w: 1040, h: 800, sponsoredFirst: true });
+  const home = homeFeed({ w: 1040, h: 800, sponsoredFirst: true, giveaway: true });
   style(home.el, { left: '110px', top: '250px' });
   const sw = browserWindow({ w: 640, h: 960, url: 'chrome-extension://glassgram/src/options/index.html', title: 'Glassgram · Settings', favicon: 'gg' });
   style(sw.el, { left: '1190px', top: '60px' });
-  const fr = extFrame('feed', '/src/options/index.html', 640, 960 - 84);
+  // v2 shows one group at a time: the address picks Feed
+  const fr = extFrame('feed', '/src/options/index.html#feed', 640, 960 - 84);
   sw.view.append(fr.iframe);
   const cur = cursor(root);
   root.append(cap.el, home.el, sw.el, cur.el);
@@ -119,6 +140,10 @@ export function feed() {
     return f;
   });
   let natural = null;
+  let naturalGv = 0;
+  const gvFlash = h('div', { class: 'abs', style: { inset: '0', borderRadius: '8px', background: 'rgb(255 110 110 / 0.16)', boxShadow: 'inset 0 0 0 2px rgb(255 130 120 / 0.9)', pointerEvents: 'none', zIndex: '5' } });
+  home.posts.giveaway.style.position = 'relative';
+  home.posts.giveaway.append(gvFlash);
 
   return {
     root,
@@ -126,9 +151,27 @@ export function feed() {
     update(t) {
       cap.update(t, start + 0.2);
       const doc = fr.doc();
-      scrollTo(doc, secTop(doc, 'feed') - stickyCover(doc));
+      const muteIn = doc?.getElementById('set-declutter.muteWords');
+      // keep the control in use in view: scroll from one to the next between beats
+      const beats = [[FE.toggles[0], keys[0]], [FE.toggles[1], keys[1]], [FE.mute, null], [FE.toggles[2], keys[2]], [FE.toggles[3], keys[3]], [FE.toggles[4], keys[4]], [FE.toggles[5], keys[5]]];
+      const yOf = (k) => {
+        const el = k ? doc?.getElementById(`set-${k}`) : muteIn;
+        return el ? Math.max(0, el.getBoundingClientRect().top + doc.scrollingElement.scrollTop - 380) : 0;
+      };
+      if (doc) scrollTo(doc, kf(t, [[start, secTop(doc, 'feed') - 12], ...beats.map(([b, k]) => [b - 0.15, yOf(k), ease.inOut])]));
       natural ??= targets.map((el) => ({ h: el.offsetHeight, w: el.offsetWidth }));
       const switches = keys.map((k, i) => driveSwitch(doc, k, t, FE.toggles[i]));
+      // mute a word: typed into the real field; the post that mentions it folds away like an ad
+      typeInto(muteIn, 'giveaway', t, FE.mute);
+      const ms = doc?.getElementById('mute-status');
+      if (ms) ms.textContent = t >= FE.muted ? 'Muting 1 word.' : 'Nothing muted.';
+      if (muteIn) muteIn.style.boxShadow = t >= FE.mute - 0.1 && t < FE.muted + 0.3 ? '0 0 0 2px rgb(157 156 255 / 0.6)' : '';
+      const gv = home.posts.giveaway;
+      naturalGv ||= gv.offsetHeight;
+      const gc = prog(t, FE.muted + 0.15, FE.muted + 0.7, ease.inOut);
+      const gfl = prog(t, FE.muted - 0.05, FE.muted + 0.1) * (1 - prog(t, FE.muted + 0.2, FE.muted + 0.4));
+      vis(gvFlash, gfl);
+      style(gv, { opacity: String(1 - gc), height: gc ? `${naturalGv * (1 - gc)}px` : '', marginBottom: gc ? `${14 * (1 - gc)}px` : '', paddingBottom: gc ? `${18 * (1 - gc)}px` : '', borderBottomWidth: gc > 0.95 ? '0' : '' });
       targets.forEach((el, i) => {
         const t0 = FE.toggles[i] + 0.12;
         const fl = prog(t, t0, t0 + 0.15) * (1 - prog(t, t0 + 0.35, t0 + 0.55));
@@ -146,10 +189,14 @@ export function feed() {
       const path = [[start + 0.3, { x: 1240, y: 900 }]];
       FE.toggles.forEach((t0, i) => {
         const at = () => pointIn(switches[i] ?? sw.view, root, 0.5, 0.55);
+        if (i === 2) {
+          const mt = () => pointIn(muteIn ?? sw.view, root, 0.3, 0.6);
+          path.push([FE.mute - 0.15, mt], [FE.muted + 0.2, mt]);
+        }
         path.push([t0 - 0.12, at], [t0 + 0.25, at]);
       });
       path.push([end + 0.5, { x: 1500, y: 980 }]);
-      cur.update(t, { path, clicks: FE.toggles, shapes: [[0, 'hand']], show: [start + 0.3, end + 1] });
+      cur.update(t, { path, clicks: [...FE.toggles, FE.mute - 0.08], shapes: [[0, 'hand'], [FE.mute - 0.2, 'arrow'], [FE.toggles[2] - 0.3, 'hand']], show: [start + 0.3, end + 1] });
       // the feed window leans forward once it's clean
       const z = kf(t, [[start, 1], [FE.toggles[5] + 0.6, 1], [end + 0.3, 1.05]]);
       style(home.el, { transformOrigin: '30% 40%', transform: `scale(${z})` });
@@ -161,12 +208,13 @@ export function feed() {
 export function video() {
   const [start, end] = SCENES.video;
   const root = h('div');
-  const cap = caption({ eyebrow: 'Video', icon: 'play', title: ['More', '*control.'], sub: 'Seek, speed, volume and loop on every video and reel. Speed and volume are remembered.', x: 1290, y: 320, width: 520 });
+  const cap = caption({ eyebrow: 'Video', icon: 'play', title: ['More', '*control.'], sub: 'Seek, speed, volume, loop and picture in picture (press P) on every video and reel. Reels can move on by themselves when one ends.', x: 1290, y: 260, width: 520 });
   const win = browserWindow({ w: 1100, h: 840, url: 'instagram.com/reels/DBq2Rt7wN/' });
   style(win.el, { left: '110px', top: '120px' });
   const vh = 840 - 84;
   const ch = vh - 36;
-  const cw = Math.round((ch * 9) / 16);
+  // wider than 9:16 so the full control bar (with picture in picture and fullscreen) fits
+  const cw = Math.round(ch * 0.66);
   const cl = Math.round((1100 - 74 - cw) / 2) + 74 - 30;
   const art = h('div', { class: 'abs', style: { inset: '0' } });
   const vid = h('div', { class: 'ig-card', style: { left: `${cl}px`, top: '18px', width: `${cw}px`, height: `${ch}px`, borderRadius: '8px' } }, art);
@@ -195,13 +243,19 @@ export function video() {
   const muteBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', html: ggIcon('volume', 16) });
   const vol = h('input', { class: 'ige-range ige-vbar__vol', type: 'range', min: '0', max: '1', step: '0.05', value: '1' });
   const loopBtn = h('button', { class: 'ige-btn ige-btn--sm is-active', type: 'button', html: ggIcon('loop', 16) });
-  const bar = h('div', { class: 'ige-vbar' }, playBtn, time, seek, speed, muteBtn, vol, loopBtn);
+  const pipBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Picture in picture', html: ggIcon('pip', 16) });
+  const fsBtn = h('button', { class: 'ige-btn ige-btn--sm', type: 'button', title: 'Fullscreen', html: ggIcon('fullscreen', 16) });
+  const bar = h('div', { class: 'ige-vbar' }, playBtn, time, seek, speed, muteBtn, vol, loopBtn, pipBtn, fsBtn);
+  // picture in picture: the browser's floating window over the desktop, and the P key that opens it
+  const pipArt = h('div', { class: 'abs', style: { inset: '0' } });
+  const pipWin = h('div', { class: 'abs', style: { left: '1440px', top: '700px', width: '400px', height: '225px', borderRadius: '12px', overflow: 'hidden', background: '#000', boxShadow: '0 30px 70px -10px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.12)', zIndex: '30' } }, pipArt);
+  const pKey = h('kbd', { class: 'abs', style: { left: '1290px', top: '760px', minWidth: '64px', height: '64px', display: 'grid', placeItems: 'center', borderRadius: '14px', background: '#2a2d3d', boxShadow: '0 5px 0 #0b0c12, inset 0 1px 0 rgb(255 255 255 / 0.16)', font: '700 30px/1 var(--text)', color: '#fff' } }, 'P');
   layer.append(bar);
   const tag = (text) => h('div', { class: 'abs', style: { padding: '6px 12px', borderRadius: '999px', background: 'rgb(30 32 44 / 0.85)', boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.2), 0 8px 20px rgb(0 0 0 / 0.4)', font: '600 13px/1 var(--text)', color: '#fff', whiteSpace: 'nowrap', zIndex: '9' } }, text);
   const tags = { seek: tag('Seek'), speed: tag('Speed'), vol: tag('Volume'), loop: tag('Loop') };
   Object.values(tags).forEach((el) => layer.append(el));
   const cur = cursor(win.view);
-  root.append(cap.el, win.el);
+  root.append(cap.el, win.el, pipWin, pKey);
 
   const D = 24;
   const rateAt = (t) => (t >= VI.speed[1] ? 2 : t >= VI.speed[0] ? 1.5 : 1);
@@ -251,7 +305,17 @@ export function video() {
       showTag(tags.seek, seek, VI.seekFrom, VI.seekTo + 0.4);
       showTag(tags.speed, speed, VI.speed[0], VI.speed[1] + 0.35);
       showTag(tags.vol, vol, VI.volFrom, VI.volTo + 0.3);
-      showTag(tags.loop, loopBtn, VI.loop, end + 1);
+      showTag(tags.loop, loopBtn, VI.loop, VI.pip - 0.2);
+      // P: the video pops out into its own window; the bar marks the button active
+      const kp = clamp(1 - Math.abs(t - VI.pip) / 0.12);
+      const kIn = prog(t, VI.pip - 0.5, VI.pip - 0.25, ease.outBack);
+      vis(pKey, kIn);
+      style(pKey, { transform: `translateY(${(1 - kIn) * 14 + kp * 4}px)`, boxShadow: `0 ${5 - kp * 4}px 0 #0b0c12, inset 0 1px 0 rgb(255 255 255 / 0.16)`, background: kp > 0.3 ? '#3a3d52' : '#2a2d3d' });
+      pipBtn.classList.toggle('is-active', t >= VI.pip);
+      const pp = prog(t, VI.pip + 0.05, VI.pip + 0.5, ease.outQuart);
+      vis(pipWin, pp);
+      pipWin.style.transform = `translateY(${(1 - pp) * 30}px) scale(${lerp(0.85, 1, pp)})`;
+      if (pp > 0) pipArt.innerHTML = ocean({ w: 1600, h: 900, t: vt * 0.8 });
 
       const seekPt = (f) => () => {
         const a = pointIn(seek, win.view, 0, 0.5);
@@ -310,7 +374,7 @@ export function privacy() {
 
   const win = browserWindow({ w: 1060, h: 880, url: 'chrome-extension://glassgram/src/options/index.html', title: 'Glassgram · Settings', favicon: 'gg' });
   style(win.el, { left: '760px', top: '110px' });
-  const fr = extFrame('privacy', '/src/options/index.html', 1060, 880 - 84);
+  const fr = extFrame('privacy', '/src/options/index.html#privacy', 1060, 880 - 84);
   win.view.append(fr.iframe);
   const curB = cursor(win.view);
   const partA = h('div', { class: 'abs', style: { inset: '0' } }, capA.el, menu, clip, curA.el);
@@ -365,24 +429,6 @@ export function privacy() {
 }
 
 // ======================= Settings showcase =======================
-/** Tap a quick-toggle tile of the real popup on the video's clock (tile() in src/popup/popup.ts). */
-function driveTile(doc, label, t, t0) {
-  const lab = [...(doc?.querySelectorAll('.tile__label') ?? [])].find((el) => el.textContent === label);
-  const tile = lab?.closest('.tile');
-  if (!tile) return null;
-  tile.dataset.base ??= tile.getAttribute('aria-pressed');
-  const on = (tile.dataset.base === 'true') !== t >= t0;
-  if (tile.getAttribute('aria-pressed') !== String(on)) {
-    tile.setAttribute('aria-pressed', String(on));
-    tile.querySelector('.tile__state').textContent = on ? 'On' : 'Off';
-    const count = doc.getElementById('count');
-    const n = doc.querySelectorAll('#tiles .tile[aria-pressed="true"]').length;
-    if (count) count.textContent = `· ${n} on`;
-  }
-  tile.style.transform = `scale(${1 - 0.03 * clamp(1 - Math.abs(t - t0) / 0.12)})`;
-  return tile;
-}
-
 export function settings() {
   const [start, end] = SCENES.settings;
   const root = h('div');
@@ -395,8 +441,8 @@ export function settings() {
   const fr = extFrame('settings', '/src/options/index.html', 1500, 860 - 84);
   win.view.append(fr.iframe);
   // the toolbar popup, anchored under the Glassgram icon like Chromium's extension popups
-  const pop = extFrame('popup', '/src/popup/index.html', 384, 620);
-  const popWrap = h('div', { class: 'abs', style: { left: '1312px', top: '268px', width: '384px', height: '620px', borderRadius: '12px', overflow: 'hidden', background: '#080a12', boxShadow: '0 30px 70px -10px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.1)' } }, pop.iframe);
+  const pop = extFrame('popup', '/src/popup/index.html', POPUP_W, 620);
+  const popWrap = h('div', { class: 'abs', style: { left: `${1696 - POPUP_W}px`, top: '268px', width: `${POPUP_W}px`, height: '620px', borderRadius: '12px', overflow: 'hidden', background: '#080a12', boxShadow: '0 30px 70px -10px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.1)' } }, pop.iframe);
   pop.iframe.style.position = 'static';
   const cur = cursor(root);
   root.append(capA.el, capB.el, capC.el, win.el, popWrap, cur.el);
@@ -410,9 +456,11 @@ export function settings() {
       capC.update(t, SE.back);
       const doc = fr.doc();
       const max = doc ? doc.scrollingElement.scrollHeight - doc.scrollingElement.clientHeight : 0;
-      // down through every section, then back up to the update card for the last part
+      // down through the open group; back up to Upkeep's "Run check", then the results, then the update card
       const top = Math.max(0, secTop(doc, 'update') - 24);
-      scrollTo(doc, kf(t, [[start + 0.4, top], [SE.popup + 0.2, max * 0.92, ease.inOut], [SE.back, max * 0.92], [SE.back + 0.7, top, ease.inOut]]));
+      const runY = Math.max(0, secTop(doc, 'health-run') - 520);
+      const resY = Math.max(0, secTop(doc, 'health') - 24);
+      scrollTo(doc, kf(t, [[start + 0.4, top], [SE.popup + 0.2, max * 0.92, ease.inOut], [SE.back, max * 0.92], [SE.health - 0.25, runY, ease.inOut], [SE.health + 0.2, runY], [SE.health + 0.7, resY, ease.inOut], [SE.update - 0.45, resY], [SE.update - 0.1, top, ease.inOut]]));
 
       const pp = Math.min(prog(t, SE.popup, SE.popup + 0.3, ease.outQuart), 1 - prog(t, SE.popupClose, SE.popupClose + 0.2));
       style(popWrap, { opacity: String(pp), transform: `translateY(${(1 - pp) * -10}px) scale(${lerp(0.96, 1, pp)})`, transformOrigin: '90% 0', visibility: pp ? 'visible' : 'hidden' });
@@ -426,7 +474,10 @@ export function settings() {
           pop.iframe.style.height = `${hgt}px`;
         }
       }
-      const tile = driveTile(pdoc, 'Following feed', t, SE.popupToggle);
+      const tile = driveSwitch(pdoc, 'feed.followingOnly', t, SE.popupToggle, false, 'quick-');
+      // the popup's "Find a setting" box (it opens the settings page with the search filled in)
+      const find = pdoc?.getElementById('find');
+      typeInto(find, 'mute', t, SE.find, 0.07);
 
       // the health check, run for real against the shim's Instagram tab ("Run again" runs the same check)
       const card = doc?.getElementById('health');
@@ -455,16 +506,68 @@ export function settings() {
           [SE.popup - 0.12, () => pointIn(icon, root)],
           [SE.popup + 0.3, () => pointIn(icon, root)],
           [SE.popupToggle - 0.12, () => pointIn(tile ?? popWrap, root, 0.5, 0.55)],
-          [SE.popupClose + 0.1, () => pointIn(tile ?? popWrap, root, 0.5, 0.55)],
+          [SE.popupToggle + 0.15, () => pointIn(tile ?? popWrap, root, 0.5, 0.55)],
+          [SE.find - 0.1, () => pointIn(find ?? popWrap, root, 0.35, 0.6)],
+          [SE.popupClose + 0.1, () => pointIn(find ?? popWrap, root, 0.35, 0.6)],
           [SE.health - 0.12, () => pointIn(runBtn ?? win.view, root, 0.5, 0.55)],
           [SE.health + 0.3, () => pointIn(runBtn ?? win.view, root, 0.5, 0.55)],
           [SE.update, () => pointIn(install ?? win.view, root, 0.5, 0.6)],
           [end + 0.5, () => pointIn(install ?? win.view, root, 0.5, 0.6)],
         ],
-        clicks: [SE.popup - 0.05, SE.popupToggle, SE.health],
+        clicks: [SE.popup - 0.05, SE.popupToggle, SE.find - 0.05, SE.health],
         shapes: [[0, 'arrow'], [SE.popup - 0.3, 'hand']],
         show: [start + 0.5, end + 1],
       });
+    },
+  };
+}
+
+// ======================= Glass looks =======================
+/** The look picked at video time t: Frosted, then each click in GL.looks (Liquid, Clear, back to Frosted). */
+const lookAt = (t) => ['Frosted', 'Liquid', 'Clear', 'Frosted'][GL.looks.filter((c) => t >= c).length];
+
+export function glass() {
+  const [start, end] = SCENES.glass;
+  const root = h('div');
+  // one headline per look, named as it is picked (glass notes in release-notes/v2.0.0.md and styles.css)
+  const caps = ['Glassgram 2.0. *Pick your glass.', '*Liquid bends the light at its edges.', '*Clear has no blur at all.', '*Frosted, the default.'].map((title) => {
+    const c = caption({ title, x: 0, y: 58, width: 1920, size: 64 });
+    c.el.style.textAlign = 'center';
+    return c;
+  });
+  const win = browserWindow({ w: 1500, h: 860, url: 'chrome-extension://glassgram/src/options/index.html', title: 'Glassgram · Settings', favicon: 'gg' });
+  style(win.el, { left: '210px', top: '190px' });
+  const fr = extFrame('glass', '/src/options/index.html', 1500, 860 - 84);
+  win.view.append(fr.iframe);
+  const cur = cursor(root);
+  root.append(...caps.map((c) => c.el), win.el, cur.el);
+
+  return {
+    root,
+    ready: fr.ready,
+    update(t) {
+      const at = [start + 0.15, ...GL.looks];
+      caps.forEach((c, i) => c.update(t, at[i], at[i + 1] === undefined ? Infinity : at[i + 1] - 0.45));
+      const doc = fr.doc();
+      const look = lookAt(t);
+      // press the real Appearance → Glass control (renderSegmented() in options.ts) whenever the picked look differs
+      const opts = [...(doc?.querySelectorAll('#glass .segmented__opt') ?? [])];
+      const btn = (n) => opts.find((b) => b.title === n);
+      const want = btn(look);
+      if (want && want.getAttribute('aria-checked') !== 'true') want.click();
+      const target = btn(lookAt(GL.looks.find((c) => t < c + 0.3) ?? Infinity)) ?? want;
+      opts.forEach((b) => (b.style.transform = GL.looks.some((c) => Math.abs(t - c) < 0.1 && btn(lookAt(c + 0.01)) === b) ? 'scale(0.94)' : ''));
+      const pt = () => pointIn(target ?? win.view, root, 0.5, 0.6);
+      cur.update(t, {
+        path: [[start + 0.4, { x: 1500, y: 980 }], ...GL.looks.flatMap((c) => [[c - 0.15, pt], [c + 0.3, pt]]), [end + 0.5, pt]],
+        clicks: GL.looks,
+        shapes: [[0, 'hand']],
+        show: [start + 0.4, end + 1],
+      });
+      // camera: lean into the glass cards
+      // small zoom, anchored at the window's bottom, so the headline stays clear
+      const z = kf(t, [[start, 1], [end + 0.5, 1.06, ease.linear]]);
+      style(win.el, { transformOrigin: '72% 100%', transform: `scale(${z})` });
     },
   };
 }

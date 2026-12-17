@@ -32,18 +32,21 @@
 
   // An Instagram tab whose content script answers the health check (see src/content/health.ts).
   const IG_TAB = { id: 1, windowId: 1, active: true, url: 'https://www.instagram.com/', lastAccessed: 1 };
-  const health = () => ({
-    version: manifest.version,
-    page: 'home',
-    at: Date.now(),
-    checks: (() => {
-      try {
-        return structuredClone(window.parent?.PROMO_HEALTH ?? []);
-      } catch {
-        return [];
-      }
-    })(),
-  });
+  // The full check walks a tab of its own through each step's page (src/options/health.ts); each
+  // step answers with what src/content/health.ts reports there: PROMO_HEALTH[step].
+  const STEP_GROUP = { home: 'Home feed', post: 'A post', profile: 'A profile', reels: 'Reels', explore: 'Explore', direct: 'Messages' };
+  const OWN = new Set(['session', 'page', 'relay', 'cooldown']);
+  const health = (step = 'home') => {
+    let checks = [];
+    try {
+      checks = structuredClone(window.parent?.PROMO_HEALTH?.[step] ?? []);
+    } catch {
+      /* no checks */
+    }
+    for (const c of checks) if (!OWN.has(c.id)) c.group = STEP_GROUP[step];
+    return { version: manifest.version, page: step, at: Date.now(), checks, next: step === 'home' ? { post: 'DAx7Lm2pQ', profile: 'nora.travels' } : undefined };
+  };
+  const tabListeners = new Set();
   const listeners = new Set();
 
   const area = (store) => ({
@@ -69,14 +72,22 @@
     storage: {
       sync: area(sync),
       local: area(local),
+      session: area({}),
       onChanged: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) },
     },
     tabs: {
       query: async () => [{ ...IG_TAB }],
-      sendMessage: async (_id, msg) => (msg?.type === 'healthCheck' ? health() : undefined),
-      create: async () => undefined,
+      sendMessage: async (_id, msg) => (msg?.type === 'healthCheck' ? health(msg.step) : undefined),
+      // the check's own tab: every navigation "finishes loading" on the next turn
+      create: async (props) => ({ ...IG_TAB, id: 2, active: false, url: props?.url ?? '' }),
+      update: async (id, props) => {
+        setTimeout(() => tabListeners.forEach((fn) => fn(id, { status: 'complete' }, { ...IG_TAB, id, url: props?.url })));
+        return { ...IG_TAB, id, url: props?.url };
+      },
+      remove: async () => undefined,
       reload: async () => undefined,
-      onUpdated: { addListener: () => {}, removeListener: () => {} },
+      onUpdated: { addListener: (fn) => tabListeners.add(fn), removeListener: (fn) => tabListeners.delete(fn) },
+      onRemoved: { addListener: () => {}, removeListener: () => {} },
     },
     windows: { getLastFocused: async () => ({ id: 1 }) },
     downloads: { download: async () => 1, show: () => {}, onChanged: { addListener: () => {} } },

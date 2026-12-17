@@ -65,6 +65,31 @@ describe('download queue', () => {
     expect(chrome.downloads.download).toHaveBeenCalledTimes(1);
     expect(list.at(-1)!.filename).toBe(job(4).filename);
   });
+
+  it('takes a once job only the first time, as when two tabs report the same unsend', async () => {
+    await startWorker(fakeChrome());
+    const once = { ...job(1), once: true };
+    expect(await chrome.runtime.deliver({ type: 'download', jobs: [once] })).toEqual({ ok: true, count: 1 });
+    expect(await chrome.runtime.deliver({ type: 'download', jobs: [once, job(1)] })).toEqual({ ok: true, count: 1 });
+    await flush();
+    expect(chrome.downloads.download).toHaveBeenCalledTimes(2); // the first once job and the plain one
+  });
+});
+
+describe('icon badge', () => {
+  it('counts messages unsent since the full list was last opened', async () => {
+    const c = fakeChrome();
+    c.storage.sync.data.settings = { 'dm.keepUnsent': true };
+    Object.assign(c.storage.local.data, { 'ige.dm.u.a': { unsentAt: 5 }, 'ige.dm.u.b': { unsentAt: 20 }, 'ige.dm.u.c': { unsentAt: 30 }, 'ige.dm.unsentSeenAt': 10 });
+    await startWorker(c);
+    await flush();
+    expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: '2' });
+    // Opening the full list marks them seen.
+    chrome.storage.local.data['ige.dm.unsentSeenAt'] = 40;
+    chrome.storage.onChanged.fire({ 'ige.dm.unsentSeenAt': { newValue: 40 } }, 'local');
+    await flush();
+    expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
+  });
 });
 
 describe('ZIP', () => {

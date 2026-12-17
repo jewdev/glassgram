@@ -8,6 +8,11 @@
 // We don't rely on the protobuf schema: we walk every length-delimited field and keep the ones that
 // parse as JSON. Thread history loaded over HTTP carries the same message objects.
 
+/** Storage: one key per unsent or edited message, and when the full list was last opened (for the icon's count). */
+export const UNSENT_PREFIX = 'ige.dm.u.';
+export const EDITED_PREFIX = 'ige.dm.e.';
+export const UNSENT_SEEN_KEY = 'ige.dm.unsentSeenAt';
+
 export interface DmMessage {
   id: string;
   thread: string;
@@ -22,7 +27,11 @@ export interface DmMessage {
   ts: number;
 }
 
-export type DmEvent = { type: 'message'; message: DmMessage } | { type: 'unsend'; thread: string; id: string };
+export type DmEvent =
+  | { type: 'message'; message: DmMessage }
+  | { type: 'unsend'; thread: string; id: string }
+  /** `text` is the new text; `at` when it was edited. */
+  | { type: 'edit'; thread: string; id: string; text: string; at: number };
 
 function readVarint(b: Uint8Array, at: number): [value: number, next: number] | null {
   let value = 0;
@@ -162,6 +171,11 @@ export function collectDmEvents(root: unknown): DmEvent[] {
     const o = v as Record<string, any>;
     if (o.__typename === 'SlideUQPPDeleteMessage' && typeof o.message_id === 'string') {
       events.push({ type: 'unsend', thread: String(o.thread_fbid ?? ''), id: o.message_id });
+      continue;
+    }
+    // As captured December 2026: { __typename, message_id, text_body, thread_fbid, slide_edit_history_entry: { timestamp_ms } }
+    if (o.__typename === 'SlideUQPPEditMessage' && typeof o.message_id === 'string' && typeof o.text_body === 'string') {
+      events.push({ type: 'edit', thread: String(o.thread_fbid ?? ''), id: o.message_id, text: o.text_body, at: Number(o.slide_edit_history_entry?.timestamp_ms) || Date.now() });
       continue;
     }
     if (typeof o.message_id === 'string' && o.thread_fbid != null && (o.sender || o.sender_fbid) && 'timestamp_ms' in o) {

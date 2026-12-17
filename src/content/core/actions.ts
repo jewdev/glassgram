@@ -66,7 +66,7 @@ export const copyMediaUrl =(ctx: MediaContext) => withTarget(ctx, (t) => copyTex
 
 export const copyCaption = (ctx: MediaContext) =>
   withTarget(ctx, async (t) => {
-    if (t.post.caption) await copyText(t.post.caption, 'Caption copied');
+    if (t.post.caption) return copyText(t.post.caption, 'Caption copied');
     else toast('This post has no caption');
   });
 
@@ -139,7 +139,7 @@ export async function downloadAvatar(username: string) {
 
 export async function copyAvatarUrl(username: string) {
   try {
-    await copyText((await getHdProfilePic(username)).url, 'Image URL copied');
+    return await copyText((await getHdProfilePic(username)).url, 'Image URL copied');
   } catch (e) {
     fail(e);
   }

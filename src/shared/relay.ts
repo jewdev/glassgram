@@ -175,7 +175,7 @@ const MESSAGE_DEPTH = 5;
  * (SlideMessage records, for shared/slide.ts). The link's id is the thread's thread_key; its
  * messages are filed under thread_fbid.
  */
-export function findThread(src: RelaySource, key: string): { title: string; messages: Record<string, unknown>[] } | null {
+export function findThread(src: RelaySource, key: string): { key: string; title: string; messages: Record<string, unknown>[] } | null {
   const t = find(src, (r) => r.__typename === 'XFBIGDirectViewerThread' && (String(r.thread_key) === key || String(r.thread_fbid) === key));
   if (!t?.thread_fbid) return null;
   const fbid = String(t.thread_fbid);
@@ -184,7 +184,7 @@ export function findThread(src: RelaySource, key: string): { title: string; mess
     const r = src.get(id);
     if (r?.message_id && String(r.thread_fbid) === fbid) messages.push(denormalize(src, r, MESSAGE_DEPTH) as Record<string, unknown>);
   }
-  return { title: typeof t.thread_title === 'string' ? t.thread_title : '', messages };
+  return { key: t.thread_key != null ? String(t.thread_key) : key, title: typeof t.thread_title === 'string' ? t.thread_title : '', messages };
 }
 
 export interface KnownUser {

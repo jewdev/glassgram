@@ -1,6 +1,7 @@
 import { HEALTH_TAB_KEY } from '../shared/health';
 import type { DownloadResult, Message } from '../shared/messages';
 import { loadSettings, onSettingsChanged } from '../shared/settings';
+import { UNSENT_PREFIX, UNSENT_SEEN_KEY } from '../shared/slide';
 import type { Settings } from '../shared/settings-schema';
 import { findIgTab, IG_URL, tabLoaded } from '../shared/tabs';
 import type { DownloadJob } from '../shared/types';
@@ -272,7 +273,9 @@ function blockedJob(jobs: DownloadJob[], allowFiles: boolean): DownloadJob | und
   return jobs.find((j) => !allowedUrl(j, allowFiles));
 }
 
-const BLOCKED: DownloadResult = { ok: false, error: 'Glassgram only downloads from Instagram.' };
+const onceTaken = new Set<string>();
+
+const BLOCKED: DownloadResult ={ ok: false, error: 'Glassgram only downloads from Instagram.' };
 
 chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
   if ('target' in msg) return false; // meant for the offscreen document
@@ -285,13 +288,15 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
     return false;
   }
   if (msg.type === 'download') {
+    // shortcut: forgotten when the worker restarts, fine for tabs that report the same unsend seconds apart.
+    const jobs = msg.jobs.filter((j) => !j.once || (!onceTaken.has(j.filename) && onceTaken.add(j.filename)));
     // After the restore, so these jobs are added to the saved queue rather than racing it.
     ready.then(() => {
-      queue.push(...msg.jobs);
+      queue.push(...jobs);
       persist();
       pump();
     });
-    reply({ ok: true, count: msg.jobs.length } satisfies DownloadResult);
+    reply({ ok: true, count: jobs.length } satisfies DownloadResult);
     return false;
   }
   if (msg.type === 'cancelZip') {
@@ -388,15 +393,45 @@ async function checkForUpdates(): Promise<UpdateState> {
   }
 }
 
-function syncBadge(s: UpdateState) {
-  const update = availableUpdate(s, CURRENT_VERSION);
-  chrome.action.setBadgeText({ text: update ? 'NEW' : '' });
-  chrome.action.setTitle({ title: update ? `Glassgram: v${update.version} is available` : 'Glassgram' });
-  if (update) {
-    chrome.action.setBadgeBackgroundColor({ color: '#4b48e0' });
+let updateState: UpdateState | undefined;
+/** Messages unsent since the full unsent list was last opened. */
+let newUnsent = 0;
+let keepUnsent: boolean | undefined;
+
+/** The icon shows new unsent messages first, then an available update. */
+function syncBadge() {
+  const update = updateState && availableUpdate(updateState, CURRENT_VERSION);
+  const titles = [
+    newUnsent && `${newUnsent} new unsent message${newUnsent > 1 ? 's' : ''}`,
+    update && `v${update.version} is available`,
+  ].filter(Boolean);
+  chrome.action.setBadgeText({ text: newUnsent ? (newUnsent > 99 ? '99+' : String(newUnsent)) : update ? 'NEW' : '' });
+  chrome.action.setTitle({ title: titles.length ? `Glassgram: ${titles.join(' · ')}` : 'Glassgram' });
+  if (newUnsent || update) {
+    chrome.action.setBadgeBackgroundColor({ color: newUnsent ? '#ff3040' : '#4b48e0' });
     chrome.action.setBadgeTextColor({ color: '#ffffff' });
   }
 }
+
+async function countNewUnsent() {
+  let n = 0;
+  // Read here, not only in applySettings: a restarted worker doesn't get that call.
+  if ((await loadSettings())['dm.keepUnsent']) {
+    // getKeys() needs Chrome 130; older builds read everything once.
+    const keys = (await (chrome.storage.local.getKeys?.() ?? chrome.storage.local.get(null).then(Object.keys))).filter((k) => k.startsWith(UNSENT_PREFIX));
+    const r = await chrome.storage.local.get([...keys, UNSENT_SEEN_KEY]);
+    const seen = Number(r[UNSENT_SEEN_KEY]) || 0;
+    for (const k of keys) if (((r[k] as { unsentAt?: number } | undefined)?.unsentAt ?? 0) > seen) n++;
+  }
+  if (n !== newUnsent) {
+    newUnsent = n;
+    syncBadge();
+  }
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.keys(changes).some((k) => k === UNSENT_SEEN_KEY || k.startsWith(UNSENT_PREFIX))) countNewUnsent();
+});
 
 async function syncUpdateAlarm(s: Settings) {
   if (!s['updates.check']) {
@@ -410,8 +445,13 @@ async function syncUpdateAlarm(s: Settings) {
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === UPDATE_ALARM) checkForUpdates();
 });
-onUpdateStateChanged(syncBadge);
-loadUpdateState().then(syncBadge);
+const setUpdateState = (s: UpdateState) => {
+  updateState = s;
+  syncBadge();
+};
+onUpdateStateChanged(setUpdateState);
+loadUpdateState().then(setUpdateState);
+countNewUnsent();
 
 // ---------------- context menu ----------------
 const MENU_ID = 'ige-download';
@@ -518,6 +558,10 @@ let lastDnr = '';
 let lastAlarm: boolean | undefined;
 
 function applySettings(s: Settings) {
+  if (s['dm.keepUnsent'] !== keepUnsent) {
+    keepUnsent = s['dm.keepUnsent'];
+    countNewUnsent();
+  }
   if (s['info.contextMenu'] !== lastMenu) {
     lastMenu = s['info.contextMenu'];
     syncContextMenu(s);

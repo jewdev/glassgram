@@ -103,8 +103,9 @@ Every Glassgram setting and its default. Open the settings page from the extensi
 | Hide typing indicator | Off | |
 | Hide "Seen" | Off | Opening a chat doesn't mark it as read |
 | Export a chat | On | The floating button in an open chat saves its loaded messages as a web page, optionally with photos and videos |
-| Keep unsent messages | Off | Shown in the chat with an unsent mark, and listed in the popup |
-| Remember received messages for | 30 days | 1 day to forever. Unsent messages stay until you clear them |
+| Keep unsent and edited messages | Off | Unsent ones stay in the chat with an unsent mark; edited ones show every earlier version under them. Both are behind a button in the chat header and listed in the popup |
+| Save attachments of unsent messages | On (needs Keep unsent and edited messages) | Saves their photos, videos and voice messages to `DMs/Unsent/` right away, before the links expire |
+| Remember received messages for | 30 days | 1 day to forever. Unsent and edited messages stay until you clear them |
 | Unfollowers checker | Off | Opened from the popup or your own profile |
 | Wait between pages | 1 s | Spacing for the scan, plus up to 30% and a random 0.3 to 1 s |
 | Safety pause every 15 pages | 10 s | Give or take 5 s |
