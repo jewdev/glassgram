@@ -114,7 +114,7 @@ closes.
 - **Saved posts download** of everything you saved or one collection, or just a list as CSV. Off by default.
 - **Right-click download** and **voice message download** in chats.
 - **Chat export**: in an open chat, the tools button saves the loaded messages as a web page, optionally with their photos and videos.
-- **Keep unsent messages**: when someone unsends a message, it stays visible with an unsent mark and its photos, videos and voice messages are saved to `DMs/Unsent/` before their links expire. A button in the chat header lists that chat's unsent messages, the Glassgram icon counts new ones, the list previews their photos, and it can be saved to a file. When someone edits a message, every earlier version shows under it and in the same list. Off by default.
+- **Keep unsent and edited messages**: when someone unsends a message, it stays visible with an unsent mark and its photos, videos and voice messages are saved to `DMs/Unsent/` before their links expire. A button in the chat header lists that chat's unsent messages, the Glassgram icon counts new ones, the list previews their photos, and it can be saved to a file. When someone edits a message, every earlier version shows under it and in the same list. Off by default.
 
 ### 👤 Profiles and stories
 
@@ -168,7 +168,7 @@ Everything runs in your browser: no server, no analytics, nothing sent anywhere 
 use your logged-in session; the extension never sees your password. The one exception is the update
 check: twice a day it asks GitHub's public API for Glassgram's releases, sending nothing about you. Turn
 off **Check automatically** in the settings page's **Upkeep** card to stop it. Settings sync via
-`chrome.storage.sync`; scan data and unsent messages stay local.
+`chrome.storage.sync`; scan data and unsent and edited messages stay local.
 
 <details>
 <summary>Permissions it asks for</summary>
@@ -192,7 +192,7 @@ off **Check automatically** in the settings page's **Upkeep** card to stop it. S
 - Uses Instagram's private web API, which can change and break things at any time.
 - Heavy use (bulk downloads, large unfollower scans) can get you rate-limited. Keep the default delays.
 - Ads and suggestions are detected by label text, in English and a few other languages.
-- Unsent messages are only caught while Instagram is open in this browser.
+- Unsent and edited messages are only caught while Instagram is open in this browser.
 
 ## Disclaimer
 

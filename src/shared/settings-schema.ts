@@ -326,7 +326,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 'messages',
-    summary: 'Voice messages, export, unsent',
+    summary: 'Voice messages, export, unsent and edited',
     title: 'Messages',
     icon: 'message',
     half: 'everyday',
@@ -342,10 +342,10 @@ export const SECTIONS: Section[] = [
       {
         type: 'toggle',
         key: 'dm.keepUnsent',
-        label: 'Keep unsent messages',
-        desc: 'Remembers messages people send you. When someone unsends one, it stays in the chat with an unsent mark, and in a list in the popup. Stored only in this browser.',
+        label: 'Keep unsent and edited messages',
+        desc: 'Remembers messages people send you. When someone unsends one, it stays in the chat with an unsent mark. When someone edits one, its earlier versions show under it. Both are listed in the popup. Stored only in this browser.',
         note:
-          'Only catches messages that arrive while Instagram is open in this browser. Instagram can change its chat format at any time. Turning this off deletes the saved copies of received messages; unsent messages stay until you clear them from the list.',
+          'Only catches messages that arrive while Instagram is open in this browser. Instagram can change its chat format at any time. Turning this off deletes the saved copies of received messages; unsent and edited messages stay until you clear them from the list.',
       },
       {
         type: 'toggle',
@@ -358,7 +358,7 @@ export const SECTIONS: Section[] = [
         type: 'select',
         key: 'dm.keepFor',
         label: 'Remember received messages for',
-        desc: 'How far back an unsend can still be caught, up to the last 2,000 messages of each chat. Unsent messages themselves are kept until you clear them.',
+        desc: 'How far back an unsend or edit can still be caught, up to the last 2,000 messages of each chat. Unsent and edited messages themselves are kept until you clear them.',
         dependsOn: 'dm.keepUnsent',
         options: [
           { value: '1', label: '1 day' },
