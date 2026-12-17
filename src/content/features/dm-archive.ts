@@ -349,6 +349,8 @@ function ghostContent(m: ArchivedMessage, inset: number): HTMLElement {
       'div',
       { class: 'ige-ghost__bubble', title: `Unsent by ${who(m)}\nSent ${fmt(m.ts)}\nUnsent ${fmt(m.unsentAt!)}` },
       h('span', { class: 'ige-ghost__text' }, describeContent(m)),
+      // Edited before it was unsent: its earlier versions, as under a message still in the chat.
+      ...(m.edits?.length ? [h('div', { class: 'ige-ghost__versions' }, h('div', {}, m.edits.length > 1 ? `Edited ${m.edits.length} times. Before:` : 'Edited. Before:'), ...versions(m, 'ige-edited__v'))] : []),
       ...m.media.map((url, i) => h('a', { class: 'ige-ghost__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1}${m.mediaSaved ? ' (saved)' : ''}`)),
     ),
     h('span', { class: 'ige-ghost__icon', title: 'Unsent', 'aria-label': 'Unsent message', html: icon(UNSENT_ICON, 14) }),
