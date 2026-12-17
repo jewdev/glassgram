@@ -541,6 +541,8 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
 .ige-fab { position: fixed; right: 24px; bottom: 24px; display: none; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .ige-fab > * { pointer-events: auto; }
 .ige-fab.is-visible { display: flex; }
+/* in a chat, sit above the message box so its sticker and photo buttons stay clickable */
+.ige-fab.is-chat { bottom: 96px; }
 .ige-fab__btn {
   display: grid;
   place-items: center;
