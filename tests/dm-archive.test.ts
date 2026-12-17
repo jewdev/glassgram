@@ -124,6 +124,35 @@ describe('dm-archive handle', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  it('keeps what an edited message said before', async () => {
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(handle([{ type: 'message', message: msg('e') }, { type: 'edit', thread: 't1', id: 'e', text: 'new', at: 5 }]));
+    const kept = (store['ige.dm.t.t1'] as Record<string, { text: string; edits: unknown[] }>).e;
+    expect(kept.text).toBe('new');
+    expect(kept.edits).toEqual([{ text: 'e', at: 5 }]);
+    // Kept on its own key too, so it outlives the chat's recent messages and shows in the list.
+    expect((store['ige.dm.e.e'] as { edits: unknown[] }).edits).toEqual([{ text: 'e', at: 5 }]);
+  });
+
+  it('keeps every earlier text, and lists an edited message once it is unsent', async () => {
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(
+      handle([
+        { type: 'message', message: msg('f') },
+        { type: 'edit', thread: 't1', id: 'f', text: 'two', at: 5 },
+        { type: 'edit', thread: 't1', id: 'f', text: 'three', at: 6 },
+        { type: 'unsend', thread: 't1', id: 'f' },
+      ]),
+    );
+    expect(store['ige.dm.e.f']).toBeUndefined();
+    const un = store['ige.dm.u.f'] as { text: string; edits: unknown[] };
+    expect(un.text).toBe('three');
+    expect(un.edits).toEqual([
+      { text: 'f', at: 5 },
+      { text: 'two', at: 6 },
+    ]);
+  });
+
   it("clears only the open chat's unsent messages from its own list", async () => {
     store['ige.dm.u.a'] = { ...msg('a'), thread: 't1', unsentAt: 1 };
     store['ige.dm.u.b'] = { ...msg('b'), thread: 't2', unsentAt: 2 };

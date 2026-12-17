@@ -76,6 +76,22 @@ describe('download queue', () => {
   });
 });
 
+describe('icon badge', () => {
+  it('counts messages unsent since the full list was last opened', async () => {
+    const c = fakeChrome();
+    c.storage.sync.data.settings = { 'dm.keepUnsent': true };
+    Object.assign(c.storage.local.data, { 'ige.dm.u.a': { unsentAt: 5 }, 'ige.dm.u.b': { unsentAt: 20 }, 'ige.dm.u.c': { unsentAt: 30 }, 'ige.dm.unsentSeenAt': 10 });
+    await startWorker(c);
+    await flush();
+    expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: '2' });
+    // Opening the full list marks them seen.
+    chrome.storage.local.data['ige.dm.unsentSeenAt'] = 40;
+    chrome.storage.onChanged.fire({ 'ige.dm.unsentSeenAt': { newValue: 40 } }, 'local');
+    await flush();
+    expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: '' });
+  });
+});
+
 describe('ZIP', () => {
   /** Stand-in offscreen document: reports progress for its job, then returns blob URLs. */
   function offscreen(urls: (jobs: unknown[]) => string[], created: { doc: boolean }) {

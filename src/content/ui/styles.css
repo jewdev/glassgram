@@ -401,6 +401,10 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
   opacity: 0.85;
 }
 .ige-ghost__link { color: inherit; font-size: 12px; text-decoration: underline; opacity: 0.8; }
+.ige-edited { padding: 0 12px 6px 52px; font: 12px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: inherit; opacity: 0.65; white-space: pre-wrap; word-break: break-word; }
+.ige-edited__was { font-style: italic; }
+.ige-edited__until { opacity: 0.75; }
+.ige-dmu__versions { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--ige-line); font-size: 13px; }
 .ige-ghost__icon { display: inline-flex; flex: none; color: #e0245e; opacity: 0.9; }
 .ige-dmu { gap: 2px; }
 .ige-dmu__item { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; border-radius: 10px; }
@@ -410,6 +414,8 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
 .ige-dmu__head a:hover { text-decoration: underline; }
 .ige-dmu__text { margin: 0; white-space: pre-wrap; word-break: break-word; }
 .ige-dmu__time { font-size: 12px; }
+.ige-dmu__thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ige-dmu__thumb img { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--ige-soft); }
 .ige-dmu__hint { margin-right: auto; align-self: center; font-size: 12px; }
 .ige-fs__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; }
 .ige-fs__on { color: var(--ige-accent); font-weight: 600; }

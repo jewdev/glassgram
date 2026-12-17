@@ -1,5 +1,5 @@
 import { send, type DownloadResult } from '../../shared/messages';
-import type { DmEvent, DmMessage } from '../../shared/slide';
+import { EDITED_PREFIX, UNSENT_PREFIX, UNSENT_SEEN_KEY, type DmEvent, type DmMessage } from '../../shared/slide';
 import { myUserId } from '../core/api';
 import { bridgeSafe, onFound, onPage, requestScan } from '../core/bridge';
 import { inRootFolder } from '../core/download';
@@ -19,9 +19,9 @@ import type { Feature } from './types';
 
 // Storage layout (chrome.storage.local, private to the extension):
 //   ige.dm.u.<id>       one unsent message, kept until you clear them
+//   ige.dm.e.<id>       one edited message with its earlier texts, kept until you clear them
 //   ige.dm.t.<thread>   recent messages of one chat, so a later unsend can be matched
 // Unsent messages get a key each so two Instagram tabs never write over each other's.
-const UNSENT_PREFIX = 'ige.dm.u.';
 const THREAD_PREFIX = 'ige.dm.t.';
 const OLD_UNSENT_KEY = 'ige.dm.unsent';
 const LEGACY_KEY = 'ige.dmArchive';
@@ -36,11 +36,15 @@ export interface ArchivedMessage extends DmMessage {
   mediaSaved?: boolean;
   /** The id in the chat's link, which differs from `thread`. */
   chat?: string;
+  /** Earlier texts, oldest first, each with when it was replaced. */
+  edits?: { text: string; at: number }[];
 }
 
 type Shard = Record<string, ArchivedMessage>;
 
 let unsent: Shard | null = null;
+/** Loaded together with `unsent`. */
+let edited: Shard = {};
 // Promises, not values: two event batches arriving together must share one load, or the
 // second copy replaces the first and the messages written into it are lost.
 let unsentLoad: Promise<Shard> | null = null;
@@ -48,6 +52,7 @@ const shards = new Map<string, Shard>();
 const shardLoads = new Map<string, Promise<Shard>>();
 const dirtyThreads = new Set<string>();
 const dirtyUnsent = new Set<string>(); // message ids
+const dirtyEdited = new Set<string>(); // message ids: written if in `edited`, else removed
 let saveTimer: number | undefined;
 let saving: Promise<void> = Promise.resolve();
 
@@ -57,15 +62,16 @@ async function keysWith(prefix: string): Promise<string[]> {
   return keys.filter((k) => k.startsWith(prefix));
 }
 
-/** Other tabs add and clear unsent messages too; keep this tab's copy in step. */
+/** Other tabs add and clear unsent and edited messages too; keep this tab's copy in step. */
 function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>, area: string) {
   if (area !== 'local' || !unsent) return;
   let changed = false;
   for (const [key, { newValue }] of Object.entries(changes)) {
-    if (!key.startsWith(UNSENT_PREFIX)) continue;
-    const id = key.slice(UNSENT_PREFIX.length);
-    if (newValue) unsent[id] = newValue as ArchivedMessage;
-    else delete unsent[id];
+    const [map, prefix] = key.startsWith(UNSENT_PREFIX) ? [unsent, UNSENT_PREFIX] : key.startsWith(EDITED_PREFIX) ? [edited, EDITED_PREFIX] : [];
+    if (!map || !prefix) continue;
+    const id = key.slice(prefix.length);
+    if (newValue) map[id] = newValue as ArchivedMessage;
+    else delete map[id];
     changed = true;
   }
   if (changed) renderGhosts();
@@ -74,9 +80,11 @@ function onStorageChanged(changes: Record<string, chrome.storage.StorageChange>,
 function loadUnsent(): Promise<Shard> {
   unsentLoad ??= (async () => {
     const keys = await keysWith(UNSENT_PREFIX);
-    const r = await chrome.storage.local.get([...keys, OLD_UNSENT_KEY, LEGACY_KEY]);
+    const editedKeys = await keysWith(EDITED_PREFIX);
+    const r = await chrome.storage.local.get([...keys, ...editedKeys, OLD_UNSENT_KEY, LEGACY_KEY]);
     const un: Shard = {};
     for (const k of keys) if (r[k]) un[k.slice(UNSENT_PREFIX.length)] = r[k] as ArchivedMessage;
+    for (const k of editedKeys) if (r[k]) edited[k.slice(EDITED_PREFIX.length)] = r[k] as ArchivedMessage;
     // One-time moves from older versions: everything under one key, then all unsent ones under one key.
     const moved: Shard = {};
     for (const m of Object.values((r[LEGACY_KEY] as Shard | undefined) ?? {})) if (m.unsentAt) moved[m.id] = m;
@@ -131,10 +139,15 @@ function prune(s: Shard) {
 async function save() {
   const threads = [...dirtyThreads];
   const ids = [...dirtyUnsent];
+  const editedIds = [...dirtyEdited];
   dirtyThreads.clear();
   dirtyUnsent.clear();
+  dirtyEdited.clear();
   const out: Record<string, unknown> = {};
   for (const id of ids) if (unsent?.[id]) out[UNSENT_PREFIX + id] = unsent[id];
+  for (const id of editedIds) if (edited[id]) out[EDITED_PREFIX + id] = edited[id];
+  const gone = editedIds.filter((id) => !edited[id]).map((id) => EDITED_PREFIX + id);
+  if (gone.length) await chrome.storage.local.remove(gone);
   if (threads.length) {
     // Another tab may have saved the same chat since this one loaded it: merge, don't replace.
     const stored = await chrome.storage.local.get(threads.map((t) => THREAD_PREFIX + t));
@@ -249,13 +262,34 @@ export async function handle(events: DmEvent[]) {
       const s = await loadShard(m.thread);
       s[m.id] = { ...s[m.id], ...m };
       dirtyThreads.add(m.thread);
+    } else if (e.type === 'edit') {
+      const s = await loadShard(e.thread);
+      // Only messages we kept: other people's, received while listening. The edited copy outlives the chat's.
+      const m = edited[e.id] ?? s[e.id];
+      if (!m || m.text === e.text || un[e.id]) continue;
+      const next: ArchivedMessage = { ...m, text: e.text, edits: [...(m.edits ?? []), { text: describeContent(m), at: e.at }] };
+      edited[e.id] = next;
+      dirtyEdited.add(e.id);
+      // The chat's copy too, so an unsend after the edit keeps the history.
+      if (s[e.id]) {
+        s[e.id] = next;
+        dirtyThreads.add(e.thread);
+      }
+      fresh = true;
+      const was = describeContent(m);
+      toast(`${who(m)} edited a message. It was: "${was.length > 80 ? `${was.slice(0, 80)}…` : was}"`, 'info', 8000);
     } else {
       if (un[e.id]) continue;
       const s = await loadShard(e.thread);
-      const m = s[e.id];
+      const m = s[e.id] ?? edited[e.id];
       if (!m) continue; // arrived before we were listening — nothing to show
       un[e.id] = { ...m, unsentAt: Date.now() };
       delete s[e.id];
+      // Listed once, as unsent, with its edits.
+      if (edited[e.id]) {
+        delete edited[e.id];
+        dirtyEdited.add(e.id);
+      }
       dirtyThreads.add(e.thread);
       dirtyUnsent.add(e.id);
       fresh = true;
@@ -265,7 +299,7 @@ export async function handle(events: DmEvent[]) {
       toast(`${who(m)} unsent: "${preview.length > 80 ? `${preview.slice(0, 80)}…` : preview}"`, 'info', 8000);
     }
   }
-  if (dirtyThreads.size || dirtyUnsent.size) scheduleSave();
+  if (dirtyThreads.size || dirtyUnsent.size || dirtyEdited.size) scheduleSave();
   if (fresh) renderGhosts();
 }
 
@@ -282,7 +316,8 @@ const ghostInfo = new WeakMap<Element, { id: string; ts: number }>();
 const ghosts = new Set<HTMLElement>();
 
 const rowsOf = (list: Element) => [...list.children].filter((c) => rowInfo.has(c));
-const tsOf = (el: Element) => rowInfo.get(el)?.ts ?? ghostInfo.get(el)?.ts ?? NaN;
+// An edit line counts as its message's time, so an unsent ghost goes after it rather than between the two.
+const tsOf = (el: Element) => rowInfo.get(el)?.ts ?? ghostInfo.get(el)?.ts ?? noteTs.get(el) ?? NaN;
 
 /** Left edge of incoming bubbles in this list (they sit after the avatar column). */
 function incomingInset(list: Element): number {
@@ -320,6 +355,45 @@ function ghostContent(m: ArchivedMessage, inset: number): HTMLElement {
   );
 }
 
+/** Line under an edited message: what it said before. Keyed to the message and how many edits it shows. */
+const editNotes = new WeakMap<Element, string>();
+const noteTs = new WeakMap<Element, number>();
+const noteKey = (m: ArchivedMessage) => `${m.id}#${m.edits?.length ?? 0}`;
+
+/** Each earlier text, oldest first, with when it was replaced. */
+const versions = (m: ArchivedMessage, cls: string) =>
+  m.edits!.map((v) => h('div', { class: cls }, h('span', { class: 'ige-edited__was' }, v.text), h('span', { class: 'ige-edited__until' }, ` · until ${fmt(v.at)}`)));
+
+function editNote(m: ArchivedMessage, inset: number): HTMLElement {
+  const n = m.edits!.length;
+  const host = shadowHost(
+    'div',
+    h('div', { class: 'ige-root ige-edited', style: { paddingLeft: `${inset}px` } }, h('div', {}, n > 1 ? `Edited ${n} times. Before:` : 'Edited. Before:'), ...versions(m, 'ige-edited__v')),
+  );
+  editNotes.set(host, noteKey(m));
+  noteTs.set(host, m.ts);
+  return host;
+}
+
+/** Put the earlier texts under each edited message on screen, and drop lines that no longer fit. */
+function renderEdits(rows: Element[]) {
+  // Lines left behind when Instagram redrew or moved their message.
+  for (const c of [...(rows[0]?.parentElement?.children ?? [])]) {
+    const prev = c.previousElementSibling;
+    if (editNotes.has(c) && !(prev && editNotes.get(c)!.startsWith(`${rowInfo.get(prev)?.mid}#`))) c.remove();
+  }
+  let inset: number | undefined;
+  for (const row of rows) {
+    const m = edited[rowInfo.get(row)!.mid];
+    const next = row.nextElementSibling;
+    const note = next && editNotes.has(next) ? next : null;
+    if (note && (!m?.edits?.length || editNotes.get(note) !== noteKey(m))) note.remove();
+    if (!m?.edits?.length || (note && note.isConnected)) continue;
+    inset ??= row.parentElement ? incomingInset(row.parentElement) : 0;
+    row.insertAdjacentElement('afterend', editNote(m, inset));
+  }
+}
+
 /**
  * The chat on screen, as the thread id its messages are filed under. The link's id is a different
  * key (see shared/relay.ts), so this comes from the message rows the page script found.
@@ -337,7 +411,7 @@ let unsentBtn: { host: HTMLElement; btn: HTMLElement; count: HTMLElement; thread
 
 function renderUnsentButton() {
   const thread = currentThread();
-  const n = thread && unsent ? Object.values(unsent).filter((m) => m.thread === thread).length : 0;
+  const n = thread && unsent ? [...Object.values(unsent), ...Object.values(edited)].filter((m) => m.thread === thread).length : 0;
   if (!thread || !n) {
     unsentBtn?.host.remove();
     return;
@@ -351,9 +425,9 @@ function renderUnsentButton() {
   unsentBtn.thread = thread;
   // The open chat tells us its link for free.
   const key = chatKey();
-  if (key) for (const m of Object.values(unsent!)) if (m.thread === thread && m.chat !== key) remember(m, key);
+  if (key) for (const m of [...Object.values(unsent!), ...Object.values(edited)]) if (m.thread === thread && m.chat !== key) remember(m, key);
   unsentBtn.count.textContent = n > 99 ? '99+' : String(n);
-  const label = `${n} unsent message${n > 1 ? 's' : ''} in this chat`;
+  const label = `${n} unsent or edited message${n > 1 ? 's' : ''} in this chat`;
   unsentBtn.btn.title = label;
   unsentBtn.btn.setAttribute('aria-label', label);
   if (!unsentBtn.host.isConnected) chatHeaderButtons()?.prepend(unsentBtn.host);
@@ -373,6 +447,7 @@ function renderGhosts() {
     }
     const rows = rowsOf(list);
     const thread = rows[0] && rowInfo.get(rows[0])?.thread;
+    if (thread) renderEdits(rows);
     const wanted = (thread && byThread.get(thread)) || [];
     const listGhosts = [...list.children].filter((c) => ghostInfo.has(c));
     // Drop ghosts that no longer belong here (other chat now shown, or cleared).
@@ -409,8 +484,10 @@ async function saveToFile(items: ArchivedMessage[]) {
     ...m,
     from: m.username ? `@${m.username}` : m.name || null,
     text: describeContent(m),
+    type: m.unsentAt ? 'unsent' : 'edited',
     sent: new Date(m.ts).toISOString(),
-    unsent: new Date(m.unsentAt!).toISOString(),
+    unsent: m.unsentAt ? new Date(m.unsentAt).toISOString() : null,
+    edits: m.edits?.map((v) => ({ text: v.text, until: new Date(v.at).toISOString() })),
     chat: `https://www.instagram.com/direct/t/${m.thread}/`,
   }));
   const json = JSON.stringify({ savedAt: new Date().toISOString(), count: messages.length, messages }, null, 2);
@@ -418,20 +495,46 @@ async function saveToFile(items: ArchivedMessage[]) {
   const url = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
   const name = renderFilename('unsent_{date}_{time}', { user: '', shortcode: '', index: 1, id: '', takenAt: Date.now() / 1000, type: 'json' }, 'json');
   const res = await send<DownloadResult>({ type: 'download', jobs: [{ url, filename: inRootFolder(`DMs/Unsent/${name}`) }] });
-  toast(res?.ok ? 'Saving unsent messages' : 'Saving failed', res?.ok ? 'success' : 'error');
+  toast(res?.ok ? 'Saving the list' : 'Saving failed', res?.ok ? 'success' : 'error');
 }
+
+const isImage = (url: string) => /^(jpg|png|webp|heic)$/.test(extFromUrl(url, ''));
+
+/** A message's attachments in the list: photos as previews while their links still work, the rest as links. */
+function attachments(x: ArchivedMessage): HTMLElement[] {
+  const note = x.mediaSaved ? ' (saved to DMs/Unsent)' : ' (may have expired)';
+  const urls = uniqueMediaUrls(x.media);
+  const link = (url: string, i: number) => h('a', { class: 'ige-sd__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1}${note}`);
+  const thumbs = urls.flatMap((url, i) => {
+    if (!isImage(url) || !safeUrl(url)) return [];
+    const a = h('a', { class: 'ige-dmu__thumb', href: url, target: '_blank', rel: 'noopener noreferrer', title: `Attachment ${i + 1}` });
+    // An expired link fails to load: show the plain link instead.
+    a.append(h('img', { src: url, alt: `Attachment ${i + 1}`, loading: 'lazy', onError: () => a.replaceWith(link(url, i)) }));
+    return [a];
+  });
+  return [
+    ...(thumbs.length ? [h('div', { class: 'ige-dmu__thumbs' }, ...thumbs)] : []),
+    ...urls.flatMap((url, i) => (isImage(url) && safeUrl(url) ? [] : [link(url, i)])),
+  ];
+}
+
+/** When it was unsent, or last edited. */
+const eventAt = (x: ArchivedMessage) => x.unsentAt ?? x.edits?.at(-1)?.at ?? x.ts;
 
 /** Panel listing the messages unsent while Instagram was open: all of them, or one chat's when `thread` is given. */
 export async function openUnsentMessages(thread?: string) {
-  const m = openModal(thread ? 'Unsent in this chat' : 'Unsent messages', { width: 520 });
+  const m = openModal(thread ? 'Unsent and edited in this chat' : 'Unsent and edited messages', { width: 520 });
+  // Seeing the whole list clears the count on the extension icon.
+  if (!thread) void chrome.storage.local.set({ [UNSENT_SEEN_KEY]: Date.now() });
   const un = await loadUnsent();
-  const list = () => Object.values(un).filter((x) => !thread || x.thread === thread).sort((x, y) => y.unsentAt! - x.unsentAt!);
+  const list = () =>
+    [...Object.values(un), ...Object.values(edited)].filter((x) => !thread || x.thread === thread).sort((x, y) => eventAt(y) - eventAt(x));
 
   const render = () => {
     m.body.replaceChildren();
     const items = list();
     if (!items.length) {
-      m.body.append(h('p', { class: 'ige-muted ige-empty' }, 'Nothing unsent yet. Messages people unsend while Instagram is open in this browser show up here.'));
+      m.body.append(h('p', { class: 'ige-muted ige-empty' }, 'Nothing yet. Messages people unsend or edit while Instagram is open in this browser show up here.'));
       return;
     }
     m.body.append(
@@ -464,11 +567,12 @@ export async function openUnsentMessages(thread?: string) {
               ),
             ),
             h('p', { class: 'ige-dmu__text' }, describeContent(x)),
-            ...x.media.map((url, i) => h('a', { class: 'ige-sd__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1}${x.mediaSaved ? ' (saved to DMs/Unsent)' : ' (may have expired)'}`)),
-            ...(x.media.length && !x.mediaSaved
+            ...(x.edits?.length ? [h('div', { class: 'ige-dmu__versions' }, h('span', { class: 'ige-muted' }, `Edited ${x.edits.length > 1 ? `${x.edits.length} times` : 'once'}. Before:`), ...versions(x, 'ige-dmu__v'))] : []),
+            ...(x.unsentAt ? attachments(x) : []),
+            ...(x.unsentAt && x.media.length && !x.mediaSaved
               ? [h('button', { class: 'ige-btn ige-btn--ghost', type: 'button', onClick: async () => (await saveUnsentMedia(x)) && render() }, 'Save attachments')]
               : []),
-            h('span', { class: 'ige-muted ige-dmu__time' }, `Sent ${fmt(x.ts)} · unsent ${fmt(x.unsentAt!)}`),
+            h('span', { class: 'ige-muted ige-dmu__time' }, `Sent ${fmt(x.ts)} · ${x.unsentAt ? `unsent ${fmt(x.unsentAt)}` : `edited ${fmt(eventAt(x))}`}`),
           ),
         ),
       ),
@@ -501,13 +605,17 @@ export async function openUnsentMessages(thread?: string) {
           if (!items.length) return;
           for (const x of items) {
             delete un[x.id];
+            delete edited[x.id];
             dirtyUnsent.delete(x.id);
+            dirtyEdited.delete(x.id);
           }
           // Every tab's, not just the ones this tab knows about. One chat's list clears only that chat.
-          await chrome.storage.local.remove(thread ? items.map((x) => UNSENT_PREFIX + x.id) : await keysWith(UNSENT_PREFIX));
+          await chrome.storage.local.remove(
+            thread ? items.map((x) => (x.unsentAt ? UNSENT_PREFIX : EDITED_PREFIX) + x.id) : [...(await keysWith(UNSENT_PREFIX)), ...(await keysWith(EDITED_PREFIX))],
+          );
           render();
           renderGhosts();
-          toast('Unsent messages cleared', 'success');
+          toast('Cleared', 'success');
         },
       },
       thread ? 'Clear this chat' : 'Clear all',
