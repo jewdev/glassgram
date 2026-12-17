@@ -272,7 +272,9 @@ function blockedJob(jobs: DownloadJob[], allowFiles: boolean): DownloadJob | und
   return jobs.find((j) => !allowedUrl(j, allowFiles));
 }
 
-const BLOCKED: DownloadResult = { ok: false, error: 'Glassgram only downloads from Instagram.' };
+const onceTaken = new Set<string>();
+
+const BLOCKED: DownloadResult ={ ok: false, error: 'Glassgram only downloads from Instagram.' };
 
 chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
   if ('target' in msg) return false; // meant for the offscreen document
@@ -285,13 +287,15 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
     return false;
   }
   if (msg.type === 'download') {
+    // shortcut: forgotten when the worker restarts, fine for tabs that report the same unsend seconds apart.
+    const jobs = msg.jobs.filter((j) => !j.once || (!onceTaken.has(j.filename) && onceTaken.add(j.filename)));
     // After the restore, so these jobs are added to the saved queue rather than racing it.
     ready.then(() => {
-      queue.push(...msg.jobs);
+      queue.push(...jobs);
       persist();
       pump();
     });
-    reply({ ok: true, count: msg.jobs.length } satisfies DownloadResult);
+    reply({ ok: true, count: jobs.length } satisfies DownloadResult);
     return false;
   }
   if (msg.type === 'cancelZip') {

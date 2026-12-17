@@ -1,14 +1,17 @@
 import { send, type DownloadResult } from '../../shared/messages';
 import type { DmEvent, DmMessage } from '../../shared/slide';
 import { myUserId } from '../core/api';
-import { onFound, onPage, requestScan } from '../core/bridge';
+import { bridgeSafe, onFound, onPage, requestScan } from '../core/bridge';
 import { inRootFolder } from '../core/download';
 import { renderFilename } from '../core/filename';
+import { extFromUrl } from '../core/media';
 import { onDomChange } from '../core/observer';
 import { getSettings } from '../core/state';
 import { h, icon, shadowHost } from '../ui/dom';
 import { openModal } from '../ui/modal';
 import { toast } from '../ui/toast';
+import { chatKey } from './dm-export';
+import { chatHeaderButtons, HEADER_BTN_CSS } from './profile-tools';
 import type { Feature } from './types';
 
 // While dm.keepUnsent is on, the page script forwards decoded DM events, and points us at chat
@@ -29,6 +32,10 @@ const SAVE_DELAY = 1000;
 export interface ArchivedMessage extends DmMessage {
   /** When the sender unsent it. */
   unsentAt?: number;
+  /** Its attachments were sent to the download queue. */
+  mediaSaved?: boolean;
+  /** The id in the chat's link, which differs from `thread`. */
+  chat?: string;
 }
 
 type Shard = Record<string, ArchivedMessage>;
@@ -167,6 +174,68 @@ export function describeContent(m: ArchivedMessage): string {
 const who = (m: ArchivedMessage) => (m.username ? `@${m.username}` : m.name || 'Someone');
 const fmt = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+/** One URL per CDN path: an image message carries size variants of the same file. The biggest wins. Exported for tests. */
+export function uniqueMediaUrls(urls: string[]): string[] {
+  // A `_s<w>x<h>` in the signed params caps the size; no cap means the original file.
+  const score = (u: string) => {
+    const m = /_s(\d+)x(\d+)/.exec(u);
+    return m ? Number(m[1]) * Number(m[2]) : Infinity;
+  };
+  const byPath = new Map<string, string>();
+  for (const u of urls) {
+    let key = u;
+    try {
+      key = new URL(u).pathname;
+    } catch {
+      /* not a URL: keep it whole */
+    }
+    const prev = byPath.get(key);
+    if (!prev || score(u) > score(prev)) byPath.set(key, u);
+  }
+  return [...byPath.values()];
+}
+
+/** Exported for tests. */
+export function unsentMediaJobs(m: ArchivedMessage) {
+  const urls = uniqueMediaUrls(m.media.filter((u) => safeUrl(u)));
+  const fallback = /voice|audio/i.test(m.kind) ? 'm4a' : /video|clip/i.test(m.kind) ? 'mp4' : 'jpg';
+  const user = m.username || m.name || 'unknown';
+  return urls.map((url, i) => ({
+    url,
+    filename: inRootFolder(`DMs/Unsent/${renderFilename('{user}_{date}_{time}_{id}_{index}', { user, shortcode: '', index: i + 1, id: m.id.slice(-6), takenAt: m.ts / 1000, type: '' }, extFromUrl(url, fallback))}`),
+    once: true,
+  }));
+}
+
+/** Saves an unsent message's files before their links expire. True when queued. */
+async function saveUnsentMedia(m: ArchivedMessage): Promise<boolean> {
+  const jobs = unsentMediaJobs(m);
+  if (!jobs.length) return false;
+  const res = await send<DownloadResult>({ type: 'download', jobs }).catch(() => undefined);
+  if (!res?.ok) {
+    toast('Saving the unsent attachments failed', 'error');
+    return false;
+  }
+  m.mediaSaved = true;
+  dirtyUnsent.add(m.id);
+  scheduleSave();
+  return true;
+}
+
+function remember(m: ArchivedMessage, key: string) {
+  m.chat = key;
+  dirtyUnsent.add(m.id);
+  scheduleSave();
+}
+
+/** The chat's link id, asked of Instagram's page data when not known yet. It has the chats your inbox loaded. */
+async function chatOf(m: ArchivedMessage): Promise<string | undefined> {
+  if (m.chat) return m.chat;
+  const key = await bridgeSafe<string | null>('getThreadKey', { thread: m.thread }, null);
+  if (key) remember(m, key);
+  return key ?? undefined;
+}
+
 /** Exported for tests. */
 export async function handle(events: DmEvent[]) {
   const me = myUserId();
@@ -190,6 +259,8 @@ export async function handle(events: DmEvent[]) {
       dirtyThreads.add(e.thread);
       dirtyUnsent.add(e.id);
       fresh = true;
+      if (getSettings()['dm.saveUnsentMedia']) void saveUnsentMedia(un[e.id]);
+      void chatOf(un[e.id]);
       const preview = describeContent(m);
       toast(`${who(m)} unsent: "${preview.length > 80 ? `${preview.slice(0, 80)}…` : preview}"`, 'info', 8000);
     }
@@ -243,13 +314,53 @@ function ghostContent(m: ArchivedMessage, inset: number): HTMLElement {
       'div',
       { class: 'ige-ghost__bubble', title: `Unsent by ${who(m)}\nSent ${fmt(m.ts)}\nUnsent ${fmt(m.unsentAt!)}` },
       h('span', { class: 'ige-ghost__text' }, describeContent(m)),
-      ...m.media.map((url, i) => h('a', { class: 'ige-ghost__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1}`)),
+      ...m.media.map((url, i) => h('a', { class: 'ige-ghost__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1}${m.mediaSaved ? ' (saved)' : ''}`)),
     ),
     h('span', { class: 'ige-ghost__icon', title: 'Unsent', 'aria-label': 'Unsent message', html: icon(UNSENT_ICON, 14) }),
   );
 }
 
+/**
+ * The chat on screen, as the thread id its messages are filed under. The link's id is a different
+ * key (see shared/relay.ts), so this comes from the message rows the page script found.
+ */
+function currentThread(): string | undefined {
+  for (const list of lists) {
+    const row = list.isConnected ? rowsOf(list)[0] : undefined;
+    const thread = row && rowInfo.get(row)?.thread;
+    if (thread) return thread;
+  }
+}
+
+/** Header button for the open chat's unsent messages, with their count. Shown only when there are some. */
+let unsentBtn: { host: HTMLElement; btn: HTMLElement; count: HTMLElement; thread: string } | null = null;
+
+function renderUnsentButton() {
+  const thread = currentThread();
+  const n = thread && unsent ? Object.values(unsent).filter((m) => m.thread === thread).length : 0;
+  if (!thread || !n) {
+    unsentBtn?.host.remove();
+    return;
+  }
+  if (!unsentBtn) {
+    const count = h('span', { class: 'count' });
+    const btn = h('button', { type: 'button', onClick: () => unsentBtn && openUnsentMessages(unsentBtn.thread), html: icon(UNSENT_ICON, 24) }, count);
+    const css = `${HEADER_BTN_CSS} :host { order: -2; } button { position: relative; } .count { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #ff3040; color: #fff; font: 700 10px/16px -apple-system, system-ui, sans-serif; text-align: center; }`;
+    unsentBtn = { host: shadowHost('div', btn, css), btn, count, thread };
+  }
+  unsentBtn.thread = thread;
+  // The open chat tells us its link for free.
+  const key = chatKey();
+  if (key) for (const m of Object.values(unsent!)) if (m.thread === thread && m.chat !== key) remember(m, key);
+  unsentBtn.count.textContent = n > 99 ? '99+' : String(n);
+  const label = `${n} unsent message${n > 1 ? 's' : ''} in this chat`;
+  unsentBtn.btn.title = label;
+  unsentBtn.btn.setAttribute('aria-label', label);
+  if (!unsentBtn.host.isConnected) chatHeaderButtons()?.prepend(unsentBtn.host);
+}
+
 function renderGhosts() {
+  renderUnsentButton();
   if (!unsent) return;
   const byThread = new Map<string, ArchivedMessage[]>();
   for (const m of Object.values(unsent)) byThread.set(m.thread, [...(byThread.get(m.thread) ?? []), m]);
@@ -310,11 +421,11 @@ async function saveToFile(items: ArchivedMessage[]) {
   toast(res?.ok ? 'Saving unsent messages' : 'Saving failed', res?.ok ? 'success' : 'error');
 }
 
-/** Panel listing every message that was unsent while Instagram was open. */
-export async function openUnsentMessages() {
-  const m = openModal('Unsent messages', { width: 520 });
+/** Panel listing the messages unsent while Instagram was open: all of them, or one chat's when `thread` is given. */
+export async function openUnsentMessages(thread?: string) {
+  const m = openModal(thread ? 'Unsent in this chat' : 'Unsent messages', { width: 520 });
   const un = await loadUnsent();
-  const list = () => Object.values(un).sort((x, y) => y.unsentAt! - x.unsentAt!);
+  const list = () => Object.values(un).filter((x) => !thread || x.thread === thread).sort((x, y) => y.unsentAt! - x.unsentAt!);
 
   const render = () => {
     m.body.replaceChildren();
@@ -335,10 +446,28 @@ export async function openUnsentMessages() {
               'div',
               { class: 'ige-dmu__head' },
               x.username ? h('a', { href: `/${x.username}/`, target: '_blank', rel: 'noopener' }, h('strong', {}, `@${x.username}`)) : h('strong', {}, x.name || 'Unknown'),
-              h('a', { class: 'ige-muted', href: `/direct/t/${x.thread}/`, title: 'Open the chat' }, 'chat'),
+              h(
+                'a',
+                {
+                  class: 'ige-muted',
+                  href: x.chat ? `/direct/t/${x.chat}/` : '/direct/inbox/',
+                  title: 'Open the chat',
+                  onClick: async (e: MouseEvent) => {
+                    if (x.chat) return;
+                    e.preventDefault();
+                    const key = await chatOf(x);
+                    if (key) location.assign(`/direct/t/${key}/`);
+                    else toast("Couldn't find this chat. Open your inbox, then try again.", 'error');
+                  },
+                },
+                'chat',
+              ),
             ),
             h('p', { class: 'ige-dmu__text' }, describeContent(x)),
-            ...x.media.map((url, i) => h('a', { class: 'ige-sd__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1} (may have expired)`)),
+            ...x.media.map((url, i) => h('a', { class: 'ige-sd__link', href: safeUrl(url), target: '_blank', rel: 'noopener noreferrer' }, `Attachment ${i + 1}${x.mediaSaved ? ' (saved to DMs/Unsent)' : ' (may have expired)'}`)),
+            ...(x.media.length && !x.mediaSaved
+              ? [h('button', { class: 'ige-btn ige-btn--ghost', type: 'button', onClick: async () => (await saveUnsentMedia(x)) && render() }, 'Save attachments')]
+              : []),
             h('span', { class: 'ige-muted ige-dmu__time' }, `Sent ${fmt(x.ts)} · unsent ${fmt(x.unsentAt!)}`),
           ),
         ),
@@ -368,17 +497,20 @@ export async function openUnsentMessages() {
         class: 'ige-btn ige-btn--ghost',
         type: 'button',
         onClick: async () => {
-          if (!list().length) return;
-          for (const id of Object.keys(un)) delete un[id];
-          dirtyUnsent.clear();
-          // Every tab's, not just the ones this tab knows about.
-          await chrome.storage.local.remove(await keysWith(UNSENT_PREFIX));
+          const items = list();
+          if (!items.length) return;
+          for (const x of items) {
+            delete un[x.id];
+            dirtyUnsent.delete(x.id);
+          }
+          // Every tab's, not just the ones this tab knows about. One chat's list clears only that chat.
+          await chrome.storage.local.remove(thread ? items.map((x) => UNSENT_PREFIX + x.id) : await keysWith(UNSENT_PREFIX));
           render();
           renderGhosts();
           toast('Unsent messages cleared', 'success');
         },
       },
-      'Clear all',
+      thread ? 'Clear this chat' : 'Clear all',
     ),
   );
 }
@@ -403,6 +535,7 @@ export const dmArchive: Feature = {
       offs.forEach((off) => off());
       ghosts.forEach((g) => g.remove());
       ghosts.clear();
+      unsentBtn?.host.remove();
       lists.clear();
       // Turning the feature off forgets the recent-message buffer; unsent ones stay until cleared.
       dirtyThreads.clear();

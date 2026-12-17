@@ -114,7 +114,7 @@ closes.
 - **Saved posts download** of everything you saved or one collection, or just a list as CSV. Off by default.
 - **Right-click download** and **voice message download** in chats.
 - **Chat export**: in an open chat, the tools button saves the loaded messages as a web page, optionally with their photos and videos.
-- **Keep unsent messages**: when someone unsends a message, it stays visible with an unsent mark, and the list can be saved to a file. Off by default.
+- **Keep unsent messages**: when someone unsends a message, it stays visible with an unsent mark and its photos, videos and voice messages are saved to `DMs/Unsent/` before their links expire. A button in the chat header lists that chat's unsent messages, and the list can be saved to a file. Off by default.
 
 ### 👤 Profiles and stories
 

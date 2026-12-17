@@ -65,6 +65,15 @@ describe('download queue', () => {
     expect(chrome.downloads.download).toHaveBeenCalledTimes(1);
     expect(list.at(-1)!.filename).toBe(job(4).filename);
   });
+
+  it('takes a once job only the first time, as when two tabs report the same unsend', async () => {
+    await startWorker(fakeChrome());
+    const once = { ...job(1), once: true };
+    expect(await chrome.runtime.deliver({ type: 'download', jobs: [once] })).toEqual({ ok: true, count: 1 });
+    expect(await chrome.runtime.deliver({ type: 'download', jobs: [once, job(1)] })).toEqual({ ok: true, count: 1 });
+    await flush();
+    expect(chrome.downloads.download).toHaveBeenCalledTimes(2); // the first once job and the plain one
+  });
 });
 
 describe('ZIP', () => {

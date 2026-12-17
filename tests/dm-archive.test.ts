@@ -5,7 +5,7 @@ vi.mock('../src/content/core/api', () => ({ myUserId: () => 'me' }));
 vi.mock('../src/content/core/download', () => ({ inRootFolder: (p: string) => p }));
 vi.mock('../src/content/core/observer', () => ({ onDomChange: () => () => {} }));
 vi.mock('../src/content/core/state', () => ({ getSettings: () => settings }));
-vi.mock('../src/content/core/bridge', () => ({ onFound: () => () => {}, onPage: () => () => {}, requestScan: () => {} }));
+vi.mock('../src/content/core/bridge', () => ({ bridgeSafe: async () => '1002', onFound: () => () => {}, onPage: () => () => {}, requestScan: () => {} }));
 vi.mock('../src/content/ui/dom', () => ({ h: () => ({}), icon: () => '', shadowHost: () => ({}) }));
 vi.mock('../src/content/ui/modal', () => ({ openModal: () => ({}) }));
 vi.mock('../src/content/ui/toast', () => ({ toast: () => {} }));
@@ -13,16 +13,19 @@ vi.mock('../src/content/ui/toast', () => ({ toast: () => {} }));
 let settings: Record<string, unknown> = {};
 const store: Record<string, unknown> = {};
 const set = vi.fn(async (items: Record<string, unknown>) => void Object.assign(store, structuredClone(items)));
+const sendMessage = vi.fn(async (_msg: unknown) => ({ ok: true, count: 1 }));
 
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
   for (const k of Object.keys(store)) delete store[k];
   set.mockClear();
+  sendMessage.mockClear();
   settings = { 'dm.keepFor': '30' };
   vi.stubGlobal('window', globalThis);
   vi.stubGlobal('document', { querySelectorAll: () => [] });
   vi.stubGlobal('chrome', {
+    runtime: { sendMessage },
     storage: {
       local: {
         // Slow reads, so two batches overlap while their storage loads are in flight.
@@ -89,5 +92,38 @@ describe('dm-archive handle', () => {
     expect(Object.keys(kept)).toHaveLength(2000);
     expect(kept.new).toBeDefined();
     expect(kept.m0).toBeUndefined(); // the oldest one made room
+  });
+
+  const photo = (id: string): DmMessage => ({
+    ...msg(id, new Date(2026, 9, 5, 12, 30, 45).getTime()),
+    kind: 'IMAGE',
+    username: 'alice',
+    media: ['https://scontent.cdninstagram.com/v/photo.jpg?oh=1', 'https://scontent.cdninstagram.com/v/clip.mp4?oh=2'],
+  });
+
+  it('saves the attachments of an unsent message', async () => {
+    settings = { 'dm.keepFor': '30', 'dm.saveUnsentMedia': true };
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(handle([{ type: 'message', message: photo('xxabc123') }, { type: 'unsend', id: 'xxabc123', thread: 't1' }]));
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const { jobs } = sendMessage.mock.calls[0][0] as { jobs: { url: string; filename: string; once: boolean }[] };
+    expect(jobs.map((j) => j.filename)).toEqual(['DMs/Unsent/alice_2026-10-05_12-30-45_abc123_1.jpg', 'DMs/Unsent/alice_2026-10-05_12-30-45_abc123_2.mp4']);
+    expect(jobs.every((j) => j.once)).toBe(true);
+    expect((store['ige.dm.u.xxabc123'] as { mediaSaved?: boolean }).mediaSaved).toBe(true);
+    expect((store['ige.dm.u.xxabc123'] as { chat?: string }).chat).toBe('1002'); // the link id, looked up at unsend
+  });
+
+  it("doesn't save attachments when that setting is off", async () => {
+    const { handle } = await import('../src/content/features/dm-archive');
+    await settle(handle([{ type: 'message', message: photo('p') }, { type: 'unsend', id: 'p', thread: 't1' }]));
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps the biggest of the size variants of one file', async () => {
+    const { uniqueMediaUrls } = await import('../src/content/features/dm-archive');
+    const small = 'https://scontent.cdninstagram.com/v/photo.jpg?stp=dst-jpg_s150x150_tt6&oh=a';
+    const full = 'https://scontent.cdninstagram.com/v/photo.jpg?oh=b';
+    const clip = 'https://scontent.cdninstagram.com/v/clip.mp4?oh=c';
+    expect(uniqueMediaUrls([small, full, clip])).toEqual([full, clip]);
   });
 });

@@ -98,6 +98,7 @@ export const DEFAULTS = {
   'privacy.dmHideTyping': false,
   'privacy.dmHideSeen': false,
   'dm.keepUnsent': false,
+  'dm.saveUnsentMedia': true,
   'dm.keepFor': '30',
 
   // Account tools
@@ -345,6 +346,13 @@ export const SECTIONS: Section[] = [
         desc: 'Remembers messages people send you. When someone unsends one, it stays in the chat with an unsent mark, and in a list in the popup. Stored only in this browser.',
         note:
           'Only catches messages that arrive while Instagram is open in this browser. Instagram can change its chat format at any time. Turning this off deletes the saved copies of received messages; unsent messages stay until you clear them from the list.',
+      },
+      {
+        type: 'toggle',
+        key: 'dm.saveUnsentMedia',
+        label: 'Save attachments of unsent messages',
+        desc: 'When someone unsends a photo, video or voice message, saves the file to DMs/Unsent right away, before its link expires.',
+        dependsOn: 'dm.keepUnsent',
       },
       {
         type: 'select',

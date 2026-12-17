@@ -846,6 +846,8 @@ import { apply, defineProperty, disguise, dispatchLater, later, natives, nativeF
         const messages = collectDmEvents(t.messages).flatMap((e) => (e.type === 'message' ? [e.message] : []));
         return { title: t.title, messages: messages.sort((a, b) => a.ts - b.ts) };
       }),
+    /** The id in a chat's link, from the id its messages are filed under. */
+    getThreadKey: ({ thread }) => fromStore((src) => findThread(src, String(thread))?.key ?? null),
     /** For the health check: is the Relay store reachable, and which query formats were captured. */
     health: () => ({ relay: !!getRelaySource(), templates: [...templates.keys()] }),
     profilePosts: async ({ username, after }) => {
