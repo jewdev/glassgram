@@ -1,6 +1,7 @@
-import { isCommentGif, isOnTopLayer, isOwnUi } from './selectors';
+import { isCommentGif, isOnTopLayer, isOwnUi, shortcodeFromHref } from './selectors';
 
-export type MediaEl = HTMLImageElement | HTMLVideoElement;
+/** An image, a video, or a grid tile painted as a background (the profile Reels tab has no <img>). */
+export type MediaEl = HTMLImageElement | HTMLVideoElement | HTMLDivElement;
 
 export interface Hovered {
   el: MediaEl;
@@ -17,8 +18,13 @@ let frame = 0;
 let hideTimer: number | undefined;
 let started = false;
 
+/** A post link's thumbnail drawn with an inline background-image, as on a profile's Reels tab. */
+function isTile(e: Element): e is HTMLDivElement {
+  return e instanceof HTMLDivElement && !!e.style.backgroundImage && !!shortcodeFromHref(e.closest('a')?.getAttribute('href'));
+}
+
 function isMedia(e: Element): e is MediaEl {
-  if (!(e instanceof HTMLImageElement || e instanceof HTMLVideoElement)) return false;
+  if (!(e instanceof HTMLImageElement || e instanceof HTMLVideoElement || isTile(e))) return false;
   // Comment GIFs have their own "Save" item; the post toolbar would download the post instead.
   if (isOwnUi(e) || isCommentGif(e)) return false;
   const r = e.getBoundingClientRect();

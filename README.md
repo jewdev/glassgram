@@ -108,7 +108,8 @@ closes.
 - **Video or sound**: on any reel, video or story, the download button lets you save just the sound as MP3. Converted on your computer.
 - **Filename templates** with folders, e.g. `Glassgram/{user}/{user}_{date}_{shortcode}_{index}`.
 - **ZIP or separate files** for carousels and story trays.
-- **Bulk profile download** of the latest N posts, or only the most liked or commented of them, or just a list as CSV with likes and comments. Off by default.
+- **Bulk profile download** of all posts or all reels (including reels the grid doesn't show), or a range by position (posts #10 to #35) or by date, or only the most liked or commented of them, or just a list as CSV with likes and comments. Photos or videos only, one ZIP or separate files. Off by default.
+- **Download from links**: paste post and reel links, one per line, from the popup or a profile's tools button. Comes with bulk download.
 - **Top posts** of a profile: the posts or reels the profile already loaded, sorted by likes, comments or views (reels), in a grid of its own. Scroll the profile or press **Load more** for older ones. Off by default.
 - **Stories and highlights download** from a profile's tools button: its current stories and the highlights on its page, without marking them as seen. Comes with bulk download.
 - **Saved posts download** of everything you saved or one collection, or just a list as CSV. Off by default.

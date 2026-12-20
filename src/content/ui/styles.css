@@ -709,3 +709,6 @@ a.ige-sd__row:hover { background: var(--ige-soft); }
 
 /* Our copy of a video for picture in picture: playing, but not shown on the page. */
 .ige-pip-copy { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+
+/* Bulk download from links: a box for pasted URLs, one per line. */
+.ige-links { height: auto; padding: 8px 10px; resize: vertical; line-height: 1.4; }
