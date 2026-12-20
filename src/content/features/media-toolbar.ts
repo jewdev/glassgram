@@ -36,8 +36,9 @@ function buttonsFor(ctx: MediaContext, openPicker: OpenPicker): Buttons | null {
   if (isStory && !s['stories.download']) return details ? { btns: [details], details } : null;
   if (ctx.kind === 'post' && !s['download.enabled']) return null;
 
-  // Videos: the download button asks what to save, the video or just its sound.
-  const pick = ctx.el instanceof HTMLVideoElement && s['download.audio'];
+  // Videos: the download button asks what to save, the video or just its sound. A background-painted
+  // grid tile is a reel on a profile's Reels tab.
+  const pick = (ctx.el instanceof HTMLVideoElement || ctx.el instanceof HTMLDivElement) && s['download.audio'];
   const dl: HTMLButtonElement = iconButton('download', pick ? 'Download…' : isStory ? 'Download this story' : 'Download this media', () =>
     pick ? openPicker(dl, ctx) : downloadCurrent(ctx),
   );
