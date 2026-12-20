@@ -210,7 +210,8 @@ const expiresAt = (post: ResolvedPost) => {
 /** The post as Instagram's page loaded it, unless its links are about to expire (or it isn't loaded). */
 async function knownPost(shortcode: string): Promise<ResolvedPost | null> {
   const raw = await bridgeSafe<ApiMedia | null>('getMedia', { code: shortcode }, null);
-  if (!hasMedia(raw)) return null;
+  // The Reels tab loads its reels with the cover only: a video without its file isn't usable yet.
+  if (!hasMedia(raw) || (raw.media_type === 2 && !raw.video_versions?.length)) return null;
   const post = toPost(raw, shortcode);
   const linksEnd = linksExpireAt(post.items.map((it) => it.url)) ?? Infinity;
   return linksEnd - LINK_MARGIN > Date.now() ? post : null;

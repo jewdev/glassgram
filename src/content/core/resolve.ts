@@ -71,6 +71,8 @@ export function matchIndex(items: MediaItem[], el: MediaEl): number {
     const key = cdnFileKey(el.currentSrc || el.src);
     return key ? items.findIndex((it) => cdnFileKey(it.url) === key) : -1;
   }
+  // A background-painted grid tile shows a cover, not an item: only a single item is certain.
+  if (!(el instanceof HTMLVideoElement)) return -1;
   const src = el.currentSrc || el.src;
   if (src && !src.startsWith('blob:')) {
     const key = cdnFileKey(src);
