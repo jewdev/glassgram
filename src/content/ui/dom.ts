@@ -69,6 +69,11 @@ function applyLook(el: HTMLElement) {
   }
 }
 
+/** Stop theming `top` (see shadowHost): for hosts made and removed often, which would pile up here. */
+export function releaseHost(top: HTMLElement) {
+  themed.delete(top);
+}
+
 function refreshLook() {
   for (const el of themed) {
     if (el.isConnected) applyLook(el);

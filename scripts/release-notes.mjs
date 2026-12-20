@@ -13,12 +13,16 @@ if (!tag) {
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
-let prev = '';
-try {
-  prev = git('describe', '--tags', '--abbrev=0', `${tag}^`);
-} catch {
-  // first release: take every commit
-}
+// The previous release by version number, not by ancestry: a release merged into main has main's
+// older tag as its first parent, which would skip a release tagged on dev in between.
+const parts = (t) => t.replace(/^v/, '').split(/[.-]/).map((n) => Number(n) || 0);
+const older = (a, b) => {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
+};
+// First release: no older tag, so every commit.
+const prev = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').find((t) => t && older(t, tag)) ?? '';
 
 const repo = process.env.GITHUB_REPOSITORY ?? 'jewdev/glassgram';
 const fullChangelog = `**Full Changelog**: https://github.com/${repo}/${prev ? `compare/${prev}...${tag}` : `commits/${tag}`}`;

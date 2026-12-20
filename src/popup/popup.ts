@@ -100,7 +100,7 @@ async function init() {
   $('status').classList.toggle('is-active', !!tab);
   $('status-text').textContent = tab ? 'Active' : 'Not on Instagram';
 
-  const tool = (id: string, enabled: boolean, panel: 'openUnfollowers' | 'openUnsent') => {
+  const tool = (id: string, enabled: boolean, panel: 'openUnfollowers' | 'openUnsent' | 'openLinksDownload') => {
     const btn = $(id) as HTMLButtonElement;
     btn.hidden = !enabled;
     btn.addEventListener('click', () => {
@@ -111,6 +111,7 @@ async function init() {
   };
   tool('unfollowers', settings['account.unfollowers'], 'openUnfollowers');
   tool('unsent', settings['dm.keepUnsent'], 'openUnsent');
+  tool('links', settings['bulk.enabled'], 'openLinksDownload');
 
   if (settings['focus.enabled'] || settings['focus.reelCounter']) renderToday(settings);
   renderUpdate(await loadUpdateState());

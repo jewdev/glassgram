@@ -1,8 +1,8 @@
 import { send, type DownloadResult } from '../../shared/messages';
 import type { DownloadJob, ResolvedPost } from '../../shared/types';
-import { ApiError, getHighlights, getProfileSummary, getReelItems, getSavedPage, getUserFeedPage, getUserId, jitter } from '../core/api';
+import { ApiError, getHighlights, getPostByShortcode, getProfileSummary, getReelItems, getSavedPage, getUserFeedPage, getUserId, getUserReelsPage, jitter } from '../core/api';
 import { jobsForPost, zipNameFor } from '../core/download';
-import { postsCsv, rankPosts, saveCsv, type PostRank } from '../core/post-csv';
+import { dayBounds, pickRange, postsCsv, rankPosts, saveCsv, shortcodesIn, type PostRank } from '../core/post-csv';
 import { getSettings } from '../core/state';
 import { h } from '../ui/dom';
 import { openModal } from '../ui/modal';
@@ -17,7 +17,10 @@ interface Source {
   title: string;
   /** Base name of the ZIP and CSV files. */
   fileName: string;
-  /** Label of the "how many" field; without one, everything is downloaded. */
+  /**
+   * Label of the "to #" field, which comes with "from #" and a date range; without one, everything
+   * is downloaded.
+   */
   countLabel?: string;
   /** What is being collected, for the progress line: "posts", "stories". */
   noun: string;
@@ -25,10 +28,17 @@ interface Source {
   rankable?: boolean;
   /** "123 posts" line, loaded when the dialog opens. */
   summary: () => Promise<{ total?: number; text: string }>;
-  page: (cursor?: string) => Promise<Page>;
+  /** `cancelled` turns true when the dialog closes: a page that takes several requests stops early. */
+  page: (cursor: string | undefined, cancelled: () => boolean) => Promise<Page>;
   /** Wait between page requests, in seconds. */
   delay: () => { min: number; max: number };
+  /** An extra field at the top of the form, such as the links box. */
+  field?: HTMLElement;
+  /** Checked on Start, before anything is requested: an error message stops it. */
+  validate?: () => string | undefined;
 }
+
+const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
 
 function checkbox(label: string, checked: boolean) {
   const input = h('input', { type: 'checkbox', checked });
@@ -39,7 +49,7 @@ export function openBulkDownload(username: string) {
   return openBulk({
     title: `Download posts · @${username}`,
     fileName: `${username}_posts`,
-    countLabel: 'Latest posts to download',
+    countLabel: 'To post #',
     noun: 'posts',
     rankable: true,
     summary: async () => {
@@ -58,13 +68,100 @@ export function openBulkDownload(username: string) {
   });
 }
 
+/**
+ * A profile's Reels tab, which also lists the reels its posts grid doesn't show. A reel the tab's
+ * query sent without its video is looked up on its own.
+ */
+export function openReelsDownload(username: string) {
+  const delay = () => ({ min: getSettings()['bulk.delayMin'], max: getSettings()['bulk.delayMax'] });
+  return openBulk({
+    title: `Download reels · @${username}`,
+    fileName: `${username}_reels`,
+    countLabel: 'To reel #',
+    noun: 'reels',
+    rankable: true,
+    summary: async () => ({ text: "Every reel on this profile's Reels tab, newest first, including the ones its posts grid doesn't show." }),
+    page: async (cursor, cancelled) => {
+      const page = await getUserReelsPage(username, cursor);
+      const posts: ResolvedPost[] = [];
+      for (const reel of page.posts) {
+        if (cancelled()) break;
+        if (reel.items.some((it) => it.type === 'video') || !reel.shortcode) posts.push(reel);
+        else {
+          await jitter(delay().min, delay().max);
+          if (cancelled()) break;
+          posts.push(await getPostByShortcode(reel.shortcode));
+        }
+      }
+      return { ...page, posts };
+    },
+    delay,
+  });
+}
+
+/** One post per page, looked up by shortcode. A link that fails is skipped, not the whole run. */
+function byShortcode(codes: () => string[]): Source['page'] {
+  return async (cursor) => {
+    const list = codes();
+    const i = Number(cursor ?? 0);
+    const next = i + 1 < list.length ? String(i + 1) : undefined;
+    try {
+      return { posts: [await getPostByShortcode(list[i])], next };
+    } catch (e) {
+      if (e instanceof ApiError && e.rateLimited) throw e;
+      // One deleted or private post shouldn't stop the rest.
+      toast(`Skipped ${list[i]}: ${(e as Error).message}`, 'error', 6000);
+      return { posts: [], next };
+    }
+  };
+}
+
+const bulkDelay = () => ({ min: getSettings()['bulk.delayMin'], max: getSettings()['bulk.delayMax'] });
+
+/** Posts and reels from pasted links, one request per link. */
+export function openLinksDownload() {
+  const box = h('textarea', {
+    class: 'ige-input ige-links',
+    rows: 6,
+    placeholder: 'https://www.instagram.com/p/…\nhttps://www.instagram.com/reel/…',
+    'aria-label': 'Post and reel links, one per line',
+  });
+  let codes: string[] = [];
+  return openBulk({
+    title: 'Download from links',
+    fileName: 'instagram_links',
+    noun: 'posts',
+    summary: async () => ({ text: 'Paste post or reel links, one per line.' }),
+    field: box,
+    validate: () => {
+      codes = shortcodesIn(box.value);
+      return codes.length ? undefined : 'Paste at least one post or reel link.';
+    },
+    page: byShortcode(() => codes),
+    delay: bulkDelay,
+  });
+}
+
+/** The posts picked on a profile's grids (see grid-select.ts). */
+export function openSelectedDownload(codes: string[], fileName: string) {
+  const n = codes.length;
+  return openBulk({
+    title: `Download ${n} selected ${n === 1 ? 'post' : 'posts'}`,
+    fileName,
+    noun: 'posts',
+    summary: async () => ({ text: 'The posts and reels you picked, in the order you picked them.' }),
+    page: byShortcode(() => codes),
+    delay: bulkDelay,
+  });
+}
+
 /** Your saved posts: `collection` is 'all' or a collection's id. */
 export function openSavedDownload(collection: string) {
   const all = collection === 'all';
   return openBulk({
     title: all ? 'Download saved posts' : 'Download this collection',
     fileName: all ? 'saved_posts' : `saved_${collection}`,
-    countLabel: 'Latest saved posts to download',
+    countLabel: 'To post #',
     noun: 'posts',
     summary: async () => ({ text: all ? 'All posts you saved, newest first.' : 'The posts in this collection, newest first.' }),
     page: (cursor) => getSavedPage(collection, cursor),
@@ -124,7 +221,12 @@ async function openBulk(src: Source) {
   const photos = checkbox('Photos', true);
   const videos = checkbox('Videos & reels', true);
   const carousel = checkbox('All items of carousels (not just the cover)', true);
-  const limit = h('input', { class: 'ige-input', type: 'number', min: '1', max: total ? String(total) : '100000', value: String(total || 100), 'aria-label': src.countLabel });
+  // Empty "to" means all of them, for when Instagram didn't say how many there are.
+  const limit = h('input', { class: 'ige-input', type: 'number', min: '1', max: total ? String(total) : undefined, value: total ? String(total) : '', placeholder: 'All', 'aria-label': src.countLabel });
+  const fromLabel = `From ${src.noun.replace(/s$/, '')} #`;
+  const from = h('input', { class: 'ige-input', type: 'number', min: '1', value: '1', 'aria-label': fromLabel });
+  const sinceDay = h('input', { class: 'ige-input', type: 'date', 'aria-label': 'Posted on or after' });
+  const untilDay = h('input', { class: 'ige-input', type: 'date', 'aria-label': 'Posted on or before' });
   const mode = h(
     'select',
     { class: 'ige-input', 'aria-label': 'Save as' },
@@ -154,8 +256,12 @@ async function openBulk(src: Source) {
   m.body.replaceChildren(
     h('p', {}, text),
     h('div', { class: 'ige-form' },
+      src.field ?? null,
       ...filters,
+      src.countLabel ? h('label', { class: 'ige-field' }, h('span', {}, fromLabel), from) : null,
       src.countLabel ? h('label', { class: 'ige-field' }, h('span', {}, src.countLabel), limit) : null,
+      src.countLabel ? h('label', { class: 'ige-field' }, h('span', {}, 'Posted from (optional)'), sinceDay) : null,
+      src.countLabel ? h('label', { class: 'ige-field' }, h('span', {}, 'Posted until (optional)'), untilDay) : null,
       src.rankable ? h('label', { class: 'ige-field' }, h('span', {}, 'Order'), rank) : null,
       src.rankable ? topField : null,
       h('label', { class: 'ige-field' }, h('span', {}, 'Save as'), mode),
@@ -177,10 +283,21 @@ async function openBulk(src: Source) {
   };
 
   startBtn.addEventListener('click', async () => {
+    const invalid = src.validate?.();
+    if (invalid) {
+      status.textContent = invalid;
+      status.className = 'ige-error';
+      return;
+    }
+    status.className = 'ige-muted';
     startBtn.disabled = true;
-    m.body.querySelectorAll('input, select').forEach((el) => ((el as HTMLInputElement).disabled = true));
+    m.body.querySelectorAll('input, select, textarea').forEach((el) => ((el as HTMLInputElement).disabled = true));
     cancelBtn.textContent = 'Cancel';
-    const max = src.countLabel ? Math.max(1, Number(limit.value) || total) : Infinity;
+    // A "to" below 1 (typed: the field's min doesn't stop it) means all, like an empty one.
+    const to = Number(limit.value);
+    const max = src.countLabel ? (to >= 1 ? Math.floor(to) : total || Infinity) : Infinity;
+    const first = src.countLabel ? Math.max(1, Number(from.value) || 1) : 1;
+    const { since, until } = src.countLabel ? dayBounds(sinceDay.value, untilDay.value) : {};
     const posts: ResolvedPost[] = [];
     let next: string | undefined;
 
@@ -188,16 +305,25 @@ async function openBulk(src: Source) {
       // 1) Collect posts page by page.
       do {
         if (cancelled) return;
-        const page = await src.page(next);
+        const page = await src.page(next, () => cancelled);
         posts.push(...page.posts);
         next = page.next;
         const found = Math.min(posts.length, max);
         setProgress(found, max === Infinity ? 0 : max, max === Infinity ? `Found ${found} ${src.noun}…` : `Found ${found} / ${max} ${src.noun}…`);
+        // Newest first, so once a page ends before "posted from" the rest is older still. Pinned posts
+        // come first whatever their date, so only a page's last post decides.
+        const last = page.posts.at(-1)?.takenAt;
+        if (since !== undefined && last && last < since) next = undefined;
         if (next && posts.length < max) await jitter(delay.min, delay.max);
       } while (next && posts.length < max);
       if (cancelled) return;
-      // Ranking picks the best of the latest `max`: Instagram only pages from the newest.
-      const picked = rankPosts(posts.slice(0, max), src.rankable ? (rank.value as PostRank) : 'newest', Number(top.value) || 12);
+      const inRange = pickRange(posts, first, max, since, until);
+      if (!inRange.length) {
+        status.textContent = `No ${src.noun} in that range.`;
+        return;
+      }
+      // Ranking picks the best of the range: Instagram only pages from the newest.
+      const picked = rankPosts(inRange, src.rankable ? (rank.value as PostRank) : 'newest', Number(top.value) || 12);
 
       if (mode.value === 'csv') {
         saveCsv(`${src.fileName}_${new Date().toISOString().slice(0, 10)}.csv`, postsCsv(picked));
@@ -222,7 +348,7 @@ async function openBulk(src: Source) {
 
       // 3) Hand off to the background worker.
       if (mode.value === 'zip') {
-        setProgress(0, jobs.length, `Downloading & zipping ${jobs.length} files… keep this tab open.`);
+        setProgress(0, jobs.length, `Downloading & zipping ${files(jobs.length)}… keep this tab open.`);
         const onMsg = (msg: { type?: string; done?: number; total?: number }) => {
           if (msg?.type === 'zipProgress') setProgress(msg.done!, msg.total!, `Zipping ${msg.done} / ${msg.total} files…`);
         };
@@ -232,7 +358,7 @@ async function openBulk(src: Source) {
           const res = await send<DownloadResult>({ type: 'zip', jobs, zipName: zipNameFor(jobs, src.fileName) });
           if (cancelled) return;
           if (!res?.ok) throw new Error(res?.error);
-          setProgress(1, 1, `Done — ZIP with ${res.count} files saved.`);
+          setProgress(1, 1, `Done — ZIP with ${files(res.count)} saved.`);
         } finally {
           zipping = false;
           chrome.runtime.onMessage.removeListener(onMsg);
@@ -244,7 +370,7 @@ async function openBulk(src: Source) {
           if (!res?.ok) throw new Error(res?.error);
           setProgress(Math.min(i + CHUNK, jobs.length), jobs.length, `Queued ${Math.min(i + CHUNK, jobs.length)} / ${jobs.length} files…`);
         }
-        setProgress(1, 1, `Done — ${jobs.length} files queued. Check your Downloads.`);
+        setProgress(1, 1, `Done — ${files(jobs.length)} queued. Check your Downloads.`);
       }
       toast('Bulk download finished', 'success');
     } catch (e) {

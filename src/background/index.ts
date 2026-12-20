@@ -356,7 +356,7 @@ async function showPanel(tabId: number, panel: Message): Promise<boolean> {
   return false;
 }
 
-async function openOnInstagram(panel: 'openUnfollowers' | 'openUnsent') {
+async function openOnInstagram(panel: 'openUnfollowers' | 'openUnsent' | 'openLinksDownload') {
   const msg = { type: panel } satisfies Message;
   let tab = await findIgTab();
   if (tab?.id === undefined) {

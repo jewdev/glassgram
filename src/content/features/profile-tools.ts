@@ -3,7 +3,8 @@ import { onDomChange } from '../core/observer';
 import { currentRoute, onRouteChange, type Route } from '../core/router';
 import { getSettings } from '../core/state';
 import { h, icon, ICONS, shadowHost, uiLayer } from '../ui/dom';
-import { openBulkDownload, openSavedDownload, openStoriesDownload } from './bulk-download';
+import { openBulkDownload, openLinksDownload, openReelsDownload, openSavedDownload, openStoriesDownload } from './bulk-download';
+import { stopGridSelect, toggleGridSelect } from './grid-select';
 import { chatKey, openChatExport } from './dm-export';
 import { openTopPosts } from './top-posts';
 import { openUnfollowers } from './unfollowers';
@@ -98,7 +99,12 @@ export const profileTools: Feature = {
         if (s['saved.enabled']) items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openSavedDownload(saved)), html: `${icon(ICONS.grid, 16)}<span>${label}</span>` }));
       } else if (s['bulk.enabled']) {
         items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openBulkDownload(username)), html: `${icon(ICONS.grid, 16)}<span>Download all posts</span>` }));
+        items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openReelsDownload(username)), html: `${icon(ICONS.play, 16)}<span>Download all reels</span>` }));
         items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openStoriesDownload(username)), html: `${icon(ICONS.downloadAll, 16)}<span>Download stories &amp; highlights</span>` }));
+        items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openLinksDownload()), html: `${icon(ICONS.link, 16)}<span>Download from links</span>` }));
+      }
+      if (r.saved ? s['saved.enabled'] : s['bulk.enabled']) {
+        items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), toggleGridSelect()), html: `${icon(ICONS.check, 16)}<span>Select posts to download</span>` }));
       }
       if (!r.saved && s['profile.topPosts']) {
         items.push(h('button', { class: 'ige-menuitem', type: 'button', role: 'menuitem', onClick: () => (toggle(false), openTopPosts(username)), html: `${icon(ICONS.grid, 16)}<span>Top posts</span>` }));
@@ -126,6 +132,7 @@ export const profileTools: Feature = {
       document.removeEventListener('click', onDocClick);
       root.remove();
       exportHost.remove();
+      stopGridSelect();
     };
   },
   onSettings: () => refresh?.(),
