@@ -6,6 +6,7 @@ import { setSettings } from './core/state';
 import { contextDownload, contextMenu } from './features/context-menu';
 import { declutter } from './features/declutter';
 import { dmArchive, openUnsentMessages } from './features/dm-archive';
+import { openLinksDownload } from './features/bulk-download';
 import { voiceDownload } from './features/dm-tools';
 import { commentMedia } from './features/comment-media';
 import { copyComment } from './features/copy-comment';
@@ -119,6 +120,9 @@ async function boot() {
       reply({ ok: true });
     } else if (msg.type === 'openUnsent') {
       openUnsentMessages();
+      reply({ ok: true });
+    } else if (msg.type === 'openLinksDownload') {
+      openLinksDownload();
       reply({ ok: true });
     } else if (msg.type === 'contextDownload') contextDownload();
     return false;

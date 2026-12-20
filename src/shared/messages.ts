@@ -8,11 +8,12 @@ export type Message =
   | { type: 'mp3'; job: DownloadJob }
   | { type: 'openUnfollowers' }
   | { type: 'openUnsent' }
+  | { type: 'openLinksDownload' }
   | { type: 'contextDownload' }
   | { type: 'zipProgress'; done: number; total: number; jobId?: string }
   | { type: 'checkUpdates' }
   /** Popup → background: bring up an Instagram tab (opening one if needed) and show this panel in it. */
-  | { type: 'openOnInstagram'; panel: 'openUnfollowers' | 'openUnsent' }
+  | { type: 'openOnInstagram'; panel: 'openUnfollowers' | 'openUnsent' | 'openLinksDownload' }
   /** Settings page → content script: run one step of the health check here (replies with a HealthReport). */
   | { type: 'healthCheck'; step: HealthStep }
   /** Content script → background: was this tab opened by the health check? (replies with a boolean) */

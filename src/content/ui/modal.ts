@@ -34,6 +34,9 @@ export function openModal(title: string, opts: { width?: number; onClose?: () =>
     footer,
   );
   const root = h('div', { class: 'ige-backdrop', onClick: (e: MouseEvent) => e.target === root && close() }, panel);
+  // Outside our shadow root a key typed here looks like it targets a plain div, so Instagram's own
+  // shortcuts (such as "/") would act on it and take the focus. Esc is handled above, in capture.
+  for (const type of ['keydown', 'keypress', 'keyup']) panel.addEventListener(type, (e) => e.stopPropagation());
   document.addEventListener('keydown', onKey, true);
   uiLayer().append(root);
   requestAnimationFrame(() => root.classList.add('is-in'));
