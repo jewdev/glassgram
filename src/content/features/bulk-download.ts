@@ -96,6 +96,25 @@ export function openReelsDownload(username: string) {
   });
 }
 
+/** One post per page, looked up by shortcode. A link that fails is skipped, not the whole run. */
+function byShortcode(codes: () => string[]): Source['page'] {
+  return async (cursor) => {
+    const list = codes();
+    const i = Number(cursor ?? 0);
+    const next = i + 1 < list.length ? String(i + 1) : undefined;
+    try {
+      return { posts: [await getPostByShortcode(list[i])], next };
+    } catch (e) {
+      if (e instanceof ApiError && e.rateLimited) throw e;
+      // One deleted or private post shouldn't stop the rest.
+      toast(`Skipped ${list[i]}: ${(e as Error).message}`, 'error', 6000);
+      return { posts: [], next };
+    }
+  };
+}
+
+const bulkDelay = () => ({ min: getSettings()['bulk.delayMin'], max: getSettings()['bulk.delayMax'] });
+
 /** Posts and reels from pasted links, one request per link. */
 export function openLinksDownload() {
   const box = h('textarea', {
@@ -115,19 +134,21 @@ export function openLinksDownload() {
       codes = shortcodesIn(box.value);
       return codes.length ? undefined : 'Paste at least one post or reel link.';
     },
-    page: async (cursor) => {
-      const i = Number(cursor ?? 0);
-      const next = i + 1 < codes.length ? String(i + 1) : undefined;
-      try {
-        return { posts: [await getPostByShortcode(codes[i])], next };
-      } catch (e) {
-        if (e instanceof ApiError && e.rateLimited) throw e;
-        // One deleted or private post shouldn't stop the rest.
-        toast(`Skipped ${codes[i]}: ${(e as Error).message}`, 'error', 6000);
-        return { posts: [], next };
-      }
-    },
-    delay: () => ({ min: getSettings()['bulk.delayMin'], max: getSettings()['bulk.delayMax'] }),
+    page: byShortcode(() => codes),
+    delay: bulkDelay,
+  });
+}
+
+/** The posts picked on a profile's grids (see grid-select.ts). */
+export function openSelectedDownload(codes: string[], fileName: string) {
+  const n = codes.length;
+  return openBulk({
+    title: `Download ${n} selected ${n === 1 ? 'post' : 'posts'}`,
+    fileName,
+    noun: 'posts',
+    summary: async () => ({ text: 'The posts and reels you picked, in the order you picked them.' }),
+    page: byShortcode(() => codes),
+    delay: bulkDelay,
   });
 }
 

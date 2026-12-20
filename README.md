@@ -110,6 +110,7 @@ closes.
 - **ZIP or separate files** for carousels and story trays.
 - **Bulk profile download** of all posts or all reels (including reels the grid doesn't show), or a range by position (posts #10 to #35) or by date, or only the most liked or commented of them, or just a list as CSV with likes and comments. Photos or videos only, one ZIP or separate files. Off by default.
 - **Download from links**: paste post and reel links, one per line, from the popup or a profile's tools button. Comes with bulk download.
+- **Select posts to download**: tick posts and reels on a profile's grids (Posts, Reels, Tagged, Saved) and download just those. From a profile's tools button; comes with bulk download.
 - **Top posts** of a profile: the posts or reels the profile already loaded, sorted by likes, comments or views (reels), in a grid of its own. Scroll the profile or press **Load more** for older ones. Off by default.
 - **Stories and highlights download** from a profile's tools button: its current stories and the highlights on its page, without marking them as seen. Comes with bulk download.
 - **Saved posts download** of everything you saved or one collection, or just a list as CSV. Off by default.
