@@ -4,7 +4,7 @@ import { currentRoute, onRouteChange, type Route } from '../core/router';
 import { getSettings } from '../core/state';
 import { h, icon, ICONS, shadowHost, uiLayer } from '../ui/dom';
 import { openBulkDownload, openLinksDownload, openReelsDownload, openSavedDownload, openStoriesDownload } from './bulk-download';
-import { toggleGridSelect } from './grid-select';
+import { stopGridSelect, toggleGridSelect } from './grid-select';
 import { chatKey, openChatExport } from './dm-export';
 import { openTopPosts } from './top-posts';
 import { openUnfollowers } from './unfollowers';
@@ -132,6 +132,7 @@ export const profileTools: Feature = {
       document.removeEventListener('click', onDocClick);
       root.remove();
       exportHost.remove();
+      stopGridSelect();
     };
   },
   onSettings: () => refresh?.(),

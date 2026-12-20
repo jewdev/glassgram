@@ -28,7 +28,8 @@ interface Source {
   rankable?: boolean;
   /** "123 posts" line, loaded when the dialog opens. */
   summary: () => Promise<{ total?: number; text: string }>;
-  page: (cursor?: string) => Promise<Page>;
+  /** `cancelled` turns true when the dialog closes: a page that takes several requests stops early. */
+  page: (cursor: string | undefined, cancelled: () => boolean) => Promise<Page>;
   /** Wait between page requests, in seconds. */
   delay: () => { min: number; max: number };
   /** An extra field at the top of the form, such as the links box. */
@@ -80,13 +81,15 @@ export function openReelsDownload(username: string) {
     noun: 'reels',
     rankable: true,
     summary: async () => ({ text: "Every reel on this profile's Reels tab, newest first, including the ones its posts grid doesn't show." }),
-    page: async (cursor) => {
+    page: async (cursor, cancelled) => {
       const page = await getUserReelsPage(username, cursor);
       const posts: ResolvedPost[] = [];
       for (const reel of page.posts) {
+        if (cancelled()) break;
         if (reel.items.some((it) => it.type === 'video') || !reel.shortcode) posts.push(reel);
         else {
           await jitter(delay().min, delay().max);
+          if (cancelled()) break;
           posts.push(await getPostByShortcode(reel.shortcode));
         }
       }
@@ -290,7 +293,9 @@ async function openBulk(src: Source) {
     startBtn.disabled = true;
     m.body.querySelectorAll('input, select, textarea').forEach((el) => ((el as HTMLInputElement).disabled = true));
     cancelBtn.textContent = 'Cancel';
-    const max = src.countLabel ? Number(limit.value) || total || Infinity : Infinity;
+    // A "to" below 1 (typed: the field's min doesn't stop it) means all, like an empty one.
+    const to = Number(limit.value);
+    const max = src.countLabel ? (to >= 1 ? Math.floor(to) : total || Infinity) : Infinity;
     const first = src.countLabel ? Math.max(1, Number(from.value) || 1) : 1;
     const { since, until } = src.countLabel ? dayBounds(sinceDay.value, untilDay.value) : {};
     const posts: ResolvedPost[] = [];
@@ -300,7 +305,7 @@ async function openBulk(src: Source) {
       // 1) Collect posts page by page.
       do {
         if (cancelled) return;
-        const page = await src.page(next);
+        const page = await src.page(next, () => cancelled);
         posts.push(...page.posts);
         next = page.next;
         const found = Math.min(posts.length, max);

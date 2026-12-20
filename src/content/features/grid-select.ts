@@ -1,7 +1,7 @@
 import { onDomChange } from '../core/observer';
 import { currentRoute, onRouteChange } from '../core/router';
 import { shortcodeFromHref } from '../core/selectors';
-import { h, icon, ICONS, shadowHost, uiLayer } from '../ui/dom';
+import { h, icon, ICONS, releaseHost, shadowHost, uiLayer } from '../ui/dom';
 import { openSelectedDownload } from './bulk-download';
 
 /** Grid tiles are at least this wide; smaller post links (captions, comments) are left alone. */
@@ -9,6 +9,11 @@ const MIN_TILE = 100;
 const MARK_HOST_CSS = ':host { position: absolute; inset: 0; z-index: 2; pointer-events: none; }';
 
 let stop: (() => void) | undefined;
+
+/** Ends picking, if it's on (the profile tools feature stopping). */
+export function stopGridSelect() {
+  stop?.();
+}
 
 /** Turns picking posts on a profile's grids on or off (from the profile tools menu). */
 export function toggleGridSelect() {
@@ -59,7 +64,11 @@ function start(): () => void {
 
   // A check mark over each tile, in our own host inside the tile's link.
   const scan = () => {
-    for (const a of marks.keys()) if (!a.isConnected) marks.delete(a);
+    for (const [a, m] of marks) {
+      if (a.isConnected) continue;
+      releaseHost(m.box);
+      marks.delete(a);
+    }
     for (const a of document.querySelectorAll<HTMLAnchorElement>('main a[href]')) {
       if (marks.has(a)) continue;
       const code = tileCode(a);
@@ -105,6 +114,7 @@ function start(): () => void {
     offRoute();
     types.forEach((t) => window.removeEventListener(t, onClick, true));
     for (const m of marks.values()) {
+      releaseHost(m.box);
       m.host.remove();
       m.tile.style.position = m.position;
     }
