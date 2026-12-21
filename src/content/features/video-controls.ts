@@ -1,4 +1,5 @@
 import { onHover } from '../core/hover';
+import { pauseVideo, playVideo } from '../core/video-sync';
 import { contextFor, resolveTarget } from '../core/resolve';
 import { currentRoute } from '../core/router';
 import { isOwnUi } from '../core/selectors';
@@ -118,7 +119,7 @@ export const videoControls: Feature = {
       endedAt.delete(v);
       // Instagram loops by restarting the video from script, so the loop attribute alone isn't enough.
       if (ended && ended.src === v.currentSrc && !wantsLoop(v) && lastInput < ended.at && performance.now() - ended.at < REPLAY_MS) {
-        v.pause();
+        pauseVideo(v);
         return;
       }
       playedAt.set(v, performance.now());
@@ -199,8 +200,8 @@ export const videoControls: Feature = {
 
     playBtn.addEventListener('click', () => {
       if (!video) return;
-      if (video.paused) video.play().catch(() => {});
-      else video.pause();
+      if (video.paused) void playVideo(video);
+      else pauseVideo(video);
     });
     seek.addEventListener('input', () => {
       seeking = true;
@@ -354,7 +355,7 @@ export const videoControls: Feature = {
         const wasPlaying = !copy.paused && !copy.ended;
         if (source?.isConnected && Number.isFinite(copy.currentTime)) {
           source.currentTime = copy.currentTime;
-          if (wasPlaying) source.play().catch(() => {});
+          if (wasPlaying) void playVideo(source);
         }
         copy.pause();
         copy.removeAttribute('src');
@@ -418,7 +419,7 @@ export const videoControls: Feature = {
           copy.addEventListener('leavepictureinpicture', onLeavePip, { once: true });
           setSessionHandlers(copy);
           await copy.play().catch(() => {});
-          v.pause();
+          pauseVideo(v);
         } else {
           // No file of our own: Instagram's video itself, which it pauses once it's out of view.
           v.disablePictureInPicture = false;

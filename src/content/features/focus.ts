@@ -1,6 +1,7 @@
 import { addExtra, addUsage, dayKey, FOCUS_KEY, formatLeft, isLimitedPath, remainingMs, today, type FocusUsage } from '../../shared/focus';
 import type { Settings } from '../../shared/settings-schema';
 import { onRouteChange } from '../core/router';
+import { pauseVideo } from '../core/video-sync';
 import { getSettings } from '../core/state';
 import { h, uiLayer } from '../ui/dom';
 import { isOwnUi } from '../ui/hosts';
@@ -58,7 +59,7 @@ function goHome() {
 }
 
 function pauseVideos() {
-  for (const v of document.querySelectorAll('video')) if (!v.paused) v.pause();
+  for (const v of document.querySelectorAll('video')) if (!v.paused) pauseVideo(v);
 }
 
 // While the block screen is up, keys (arrows, J/K, space) must not move the feed behind it.
