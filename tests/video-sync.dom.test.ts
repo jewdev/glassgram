@@ -56,6 +56,15 @@ describe('tap after Glassgram paused a video', () => {
     expect(v.paused).toBe(true);
   });
 
+  it('leaves a video behind an open dialog alone', () => {
+    const { v, tap } = setup();
+    const dialog = el('<div role="dialog"></div>', new DOMRect(0, 0, 800, 600));
+    pauseVideo(v);
+    tap(() => {}); // a click on the dialog's empty area
+    expect(v.paused).toBe(true);
+    dialog.remove();
+  });
+
   it("leaves it alone once Instagram's tap works", () => {
     const { v, tap } = setup();
     pauseVideo(v);

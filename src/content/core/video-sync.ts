@@ -1,4 +1,5 @@
-import { isOwnUi } from './selectors';
+import { isCovered } from './hover';
+import { isOnTopLayer, isOwnUi } from './selectors';
 
 // Instagram keeps its own playing/paused flag per video and flips it on each tap. When Glassgram
 // plays or pauses a video behind its back, the flag goes stale: the next tap calls pause() on a
@@ -23,8 +24,13 @@ function onTapStart(e: MouseEvent) {
   tap = null;
   const t = e.target;
   if (!e.isTrusted || e.button !== 0 || !(t instanceof Element) || isOwnUi(t)) return;
-  const v = document.elementsFromPoint(e.clientX, e.clientY).find((el): el is HTMLVideoElement => el instanceof HTMLVideoElement);
-  if (!v || !stale.has(v) || isOwnUi(v) || !isTapLayer(t, v.getBoundingClientRect())) return;
+  const stack = document.elementsFromPoint(e.clientX, e.clientY);
+  const at = stack.findIndex((el) => el instanceof HTMLVideoElement);
+  const v = stack[at] as HTMLVideoElement | undefined;
+  if (!v || !stale.has(v) || isOwnUi(v)) return;
+  // A video behind a dialog or an opaque page isn't what the user tapped.
+  const r = v.getBoundingClientRect();
+  if (!isOnTopLayer(v) || isCovered(stack.slice(0, at), r) || !isTapLayer(t, r)) return;
   tap = { v, paused: v.paused, muted: v.muted };
 }
 
