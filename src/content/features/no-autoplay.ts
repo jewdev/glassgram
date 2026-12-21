@@ -1,5 +1,6 @@
 import { currentRoute } from '../core/router';
 import { isOwnUi } from '../core/selectors';
+import { pauseVideo } from '../core/video-sync';
 import type { Feature } from './types';
 
 const INTENT_MS = 1500;
@@ -37,7 +38,7 @@ export const noAutoplay: Feature = {
         userStarted.add(v);
         return;
       }
-      v.pause();
+      pauseVideo(v);
     };
 
     document.addEventListener('pointerdown', onPointer, true);
