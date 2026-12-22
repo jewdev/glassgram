@@ -174,7 +174,7 @@ export const SECTIONS: Section[] = [
         key: 'download.filename',
         label: 'Filename template',
         placeholder: DEFAULTS['download.filename'],
-        help: 'Tokens: {user} {shortcode} {index} {id} {date} {time} {type}. Use / for folders inside Downloads. The extension is added automatically.',
+        help: 'Tokens: {user} {shortcode} {index} {id} {date} {time} {type}. Use / for folders inside Downloads. Leave empty to save straight to Downloads. The extension is added automatically.',
       },
       {
         type: 'select',
